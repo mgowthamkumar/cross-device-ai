@@ -33,7 +33,7 @@ def test_scaffold_modules_importable(module_name: str) -> None:
 
 def test_package_metadata() -> None:
     assert __version__ == "0.1.0"
-    assert __phase__ == "L1.1"
+    assert __phase__ == "L1.3"
 
 
 def test_load_config_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -103,4 +103,4 @@ def test_main_exits_cleanly_and_writes_log(
     log_path = tmp_path / "test-agent.log"
     assert log_path.is_file()
     content = log_path.read_text(encoding="utf-8")
-    assert "Phase L1.1" in content
+    assert "Phase L1.3" in content

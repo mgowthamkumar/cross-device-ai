@@ -6,17 +6,17 @@ Member 2 component for the **Synapse AI Cross-Device Assistant**, located at:
 backend/laptop-backend/synapse-laptop-agent/
 ```
 
-> **Current Phase:** `L1.1` — Project Structure & Bootstrap Only.  
-> Remote execution, authentication, live HTTPX/WebSocket networking, actual Windows UI automation (`pywinauto`), and Windows Service / WinSW installation are **not** implemented yet.
+> **Current Phase:** `L1.3` — Configuration and Logging Validation.  
+> Cloud communication, authentication, remote execution, live Windows UI automation (`pywinauto`), and Windows Service / WinSW installation are **not** implemented yet.
 
 ## Folder Structure
 
 ```text
 synapse-laptop-agent/
 ├── agent/
-│   ├── __init__.py          # Package version and phase metadata
-│   ├── main.py              # Minimal bootstrap entry point and logging setup
-│   ├── config.py            # Typed environment-backed AgentConfig
+│   ├── __init__.py          # Package version and phase metadata (0.1.0, L1.3)
+│   ├── main.py              # Secret-redacting rotating logging + safe bootstrap
+│   ├── config.py            # Validated development/production AgentConfig
 │   ├── communication/       # Planned: HTTPX REST + WebSockets client
 │   ├── device/              # Planned: Windows telemetry & heartbeat payloads
 │   ├── execution/           # Planned: allowlisted subprocess + pywinauto adapters
@@ -24,13 +24,35 @@ synapse-laptop-agent/
 │   └── service/             # Planned: Windows Service / WinSW lifecycle hooks
 ├── tests/
 │   ├── __init__.py
-│   └── test_scaffold.py     # Phase L1.1 pytest smoke tests
-├── logs/                    # Runtime logs (*.log ignored; .gitkeep tracked)
+│   ├── test_scaffold.py     # Phase L1.1 scaffold & import smoke tests
+│   └── test_config_logging.py  # Phase L1.3 config, secret-safety & logging tests
+├── logs/                    # Runtime rotating logs (*.log ignored; .gitkeep tracked)
 ├── .env.example             # Safe configuration template
 ├── .gitignore
 ├── requirements.txt
 └── README.md
 ```
+
+## Phase L1.3 Changes
+
+### Environment & Configuration Validation (`agent/config.py`)
+- Supports **`development`** and **`production`** environments (`SYNAPSE_ENV`), rejecting unknown values.
+- Loads optional `.env` files safely (`override=False`), so process environment variables always take precedence and missing `.env` files fall back cleanly to defaults.
+- Raises a single `ConfigError` (subclass of `ValueError`) listing all validation issues:
+  - `SYNAPSE_AGENT_NAME` / `SYNAPSE_DEVICE_ID`: safe identifier format (`[A-Za-z0-9][A-Za-z0-9._-]*`). Production forbids the placeholder `win-laptop-placeholder`.
+  - `SYNAPSE_INTEGRATION_HTTP_URL` / `SYNAPSE_INTEGRATION_WS_URL`: valid URL with hostname and no embedded credentials. Production requires **`https://`** and **`wss://`** to be explicitly configured.
+  - `SYNAPSE_HEARTBEAT_INTERVAL_SEC`: integer `5..3600` (default `30`).
+  - `SYNAPSE_REQUEST_TIMEOUT_SEC`: finite float `1.0..120.0` (default `10.0`).
+  - `SYNAPSE_LOG_LEVEL`: `DEBUG | INFO | WARNING | ERROR | CRITICAL` (`DEBUG` is rejected in `production`).
+  - `SYNAPSE_LOG_FILENAME`: plain `.log` filename only (blocks path separators, traversal `..`, and invalid Windows characters).
+  - `SYNAPSE_LOG_MAX_BYTES` (`1024..52428800`, default `5 MiB`), `SYNAPSE_LOG_BACKUP_COUNT` (`1..20`, default `5`), `SYNAPSE_LOG_TO_CONSOLE` (boolean).
+  - `SYNAPSE_AGENT_SECRET` *(reserved, unused in L1.3)*: validated to `>= 8` non-whitespace chars if set, excluded from `repr(config)`, and masked as `***REDACTED***` in `to_safe_dict()`. Never echoed in validation errors.
+
+### Logging & Secret Protection (`agent/main.py`)
+- Added `SecretRedactingFilter` + `redact_sensitive_text()` on every log handler to mask exact configured secrets, `Bearer` tokens, `api_key`/`token`/`secret`/`password`/`authorization` assignments, and embedded URL credentials.
+- Switched file logging to `RotatingFileHandler` with configurable `maxBytes` and `backupCount` (UTF-8).
+- Safe fallback to console/stderr logging with a warning if the log directory or file cannot be opened (`OSError`).
+- Graceful CLI error handling: invalid configuration writes a concise error message to `stderr` (without secrets or tracebacks) and exits with code `2`.
 
 ## Technology Preparation (Python 3.12+)
 
@@ -46,27 +68,32 @@ synapse-laptop-agent/
 Requires **Python 3.12+**.
 
 ```powershell
-cd backend/laptop-backend/synapse-laptop-agent
+cd backend\laptop-backend\synapse-laptop-agent
+
+# If Python 3.12 is registered with the py launcher:
 py -3.12 -m venv .venv
+# Otherwise point directly to your Python 3.12 executable:
+# & "<path-to-python3.12.exe>" -m venv .venv
+
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-## Running the Phase L1.1 Bootstrap & Tests
+## Running Bootstrap & Tests
 
 ```powershell
-# Run bootstrap entry point (logs readiness to console and logs/)
+# Run bootstrap entry point (logs validated config summary to console and logs/)
 python -m agent.main
 
-# Run smoke tests
-pytest
+# Run complete test suite
+pytest -v
 ```
 
-## Phase L1.1 Scope Guardrails
+## Scope Guardrails (Through Phase L1.3)
 
-- No remote command execution
+- No cloud or backend network calls
 - No authentication implementation
+- No remote command execution
+- No active UI automation (`pywinauto`)
 - No Windows Service / WinSW installation
-- No active UI automation (`pywinauto`) or network connections
