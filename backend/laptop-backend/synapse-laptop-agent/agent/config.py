@@ -68,6 +68,11 @@ class AgentConfig:
     health_endpoint: str | None = None
     heartbeat_interval_sec: int = 30
     request_timeout_sec: float = 10.0
+    # Retry defaults preserve Phase L2.2 no-retry behavior unless explicitly enabled.
+    http_max_retries: int = 0
+    http_retry_initial_delay_sec: float = 0.5
+    http_retry_max_delay_sec: float = 8.0
+    http_retry_jitter_ratio: float = 0.2
     log_level: str = "INFO"
     log_dir: Path = PACKAGE_ROOT / "logs"
     log_filename: str = DEFAULT_LOG_FILENAME
@@ -99,6 +104,10 @@ class AgentConfig:
             "health_endpoint": self.health_endpoint,
             "heartbeat_interval_sec": self.heartbeat_interval_sec,
             "request_timeout_sec": self.request_timeout_sec,
+            "http_max_retries": self.http_max_retries,
+            "http_retry_initial_delay_sec": self.http_retry_initial_delay_sec,
+            "http_retry_max_delay_sec": self.http_retry_max_delay_sec,
+            "http_retry_jitter_ratio": self.http_retry_jitter_ratio,
             "log_level": self.log_level,
             "log_file_path": str(self.log_file_path),
             "log_max_bytes": self.log_max_bytes,
@@ -371,6 +380,43 @@ def load_config(
         maximum=120.0,
         errors=errors,
     )
+    http_max_retries = _parse_int_in_range(
+        os.getenv("SYNAPSE_HTTP_MAX_RETRIES"),
+        default=0,
+        name="SYNAPSE_HTTP_MAX_RETRIES",
+        minimum=0,
+        maximum=10,
+        errors=errors,
+    )
+    http_retry_initial_delay_sec = _parse_float_in_range(
+        os.getenv("SYNAPSE_HTTP_RETRY_INITIAL_DELAY_SEC"),
+        default=0.5,
+        name="SYNAPSE_HTTP_RETRY_INITIAL_DELAY_SEC",
+        minimum=0.01,
+        maximum=30.0,
+        errors=errors,
+    )
+    http_retry_max_delay_sec = _parse_float_in_range(
+        os.getenv("SYNAPSE_HTTP_RETRY_MAX_DELAY_SEC"),
+        default=8.0,
+        name="SYNAPSE_HTTP_RETRY_MAX_DELAY_SEC",
+        minimum=0.01,
+        maximum=120.0,
+        errors=errors,
+    )
+    if http_retry_max_delay_sec < http_retry_initial_delay_sec:
+        errors.append(
+            "SYNAPSE_HTTP_RETRY_MAX_DELAY_SEC must be greater than or equal to "
+            "SYNAPSE_HTTP_RETRY_INITIAL_DELAY_SEC."
+        )
+    http_retry_jitter_ratio = _parse_float_in_range(
+        os.getenv("SYNAPSE_HTTP_RETRY_JITTER_RATIO"),
+        default=0.2,
+        name="SYNAPSE_HTTP_RETRY_JITTER_RATIO",
+        minimum=0.0,
+        maximum=0.5,
+        errors=errors,
+    )
     log_max_bytes = _parse_int_in_range(
         os.getenv("SYNAPSE_LOG_MAX_BYTES"),
         default=DEFAULT_LOG_MAX_BYTES,
@@ -422,6 +468,10 @@ def load_config(
         health_endpoint=health_endpoint,
         heartbeat_interval_sec=heartbeat_interval_sec,
         request_timeout_sec=request_timeout_sec,
+        http_max_retries=http_max_retries,
+        http_retry_initial_delay_sec=http_retry_initial_delay_sec,
+        http_retry_max_delay_sec=http_retry_max_delay_sec,
+        http_retry_jitter_ratio=http_retry_jitter_ratio,
         log_level=log_level,
         log_dir=log_dir,
         log_filename=log_filename,

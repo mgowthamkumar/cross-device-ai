@@ -6,8 +6,8 @@ Member 2 component for the **Synapse AI Cross-Device Assistant**, located at:
 backend/laptop-backend/synapse-laptop-agent/
 ```
 
-> **Current Phase:** `L2.3` — Health-Check Endpoint Communication (`agent/communication/health_check.py`).  
-> WebSocket communication (`websocket_client.py`), background polling, automatic retries, authentication, remote execution, live Windows UI automation (`pywinauto`), and Windows Service / WinSW installation are **not** implemented yet.
+> **Current Phase:** `L2.4` — Retry and Connection Management (`agent/communication/http_client.py`).  
+> WebSocket communication (`websocket_client.py`), background polling, authentication, remote execution, live Windows UI automation (`pywinauto`), and Windows Service / WinSW installation are **not** implemented yet.
 
 ## Folder Structure
 
@@ -18,8 +18,8 @@ synapse-laptop-agent/
 │   ├── main.py              # Secret-redacting rotating logging + safe bootstrap
 │   ├── config.py            # Validated development/production AgentConfig
 │   ├── communication/
-│   │   ├── __init__.py      # Exports HTTP client, errors & HealthChecker
-│   │   ├── http_client.py   # Phases L2.1–L2.2 async HTTPX client (TLS verified)
+│   │   ├── __init__.py      # Exports HTTP client, RetryPolicy, errors & HealthChecker
+│   │   ├── http_client.py   # Phases L2.1, L2.2 & L2.4 async HTTPX client
 │   │   ├── health_check.py  # Phase L2.3 configurable health-check module
 │   │   └── websocket_client.py  # Placeholder reserved for future phase
 │   ├── device/              # Planned: Windows telemetry & heartbeat payloads
@@ -31,7 +31,8 @@ synapse-laptop-agent/
 │   ├── test_scaffold.py     # Phase L1.1 scaffold & import smoke tests
 │   ├── test_config_logging.py  # Phase L1.3 config, secret-safety & logging tests
 │   ├── test_http_client.py  # Phases L2.1–L2.2 mocked async HTTP client tests
-│   └── test_health_check.py # Phase L2.3 mocked health-check validation tests
+│   ├── test_health_check.py # Phase L2.3 mocked health-check validation tests
+│   └── test_retry_management.py # Phase L2.4 retry, backoff, jitter & concurrency tests
 ├── logs/                    # Runtime rotating logs (*.log ignored; .gitkeep tracked)
 ├── .env.example             # Safe configuration template
 ├── .gitignore
@@ -80,6 +81,16 @@ synapse-laptop-agent/
 - Uses configurable `HealthResponseContract` (placeholder defaults for `status_field`, `healthy_values`, `unhealthy_values`, and `allowed_content_types`) or an optional custom `validator` callback. Rejects non-JSON content types, malformed JSON, missing/non-string/unknown status fields, and never treats HTTP 200 as healthy without explicit validation.
 - Maps HTTP `5xx` → `UNHEALTHY` (`http_server_error`), unexpected HTTP `4xx` → `INVALID_RESPONSE` (`http_client_error`), and timeouts/connection failures → `UNAVAILABLE`.
 - Logs only `result`, sanitized `endpoint`, `status_code`, `elapsed ms`, and `category`—never response bodies, headers, tokens, or query strings.
+
+### Phase L2.4 — Retry and Connection Management (`agent/communication/http_client.py`)
+- Configurable `RetryPolicy` backed by `AgentConfig` (`SYNAPSE_HTTP_MAX_RETRIES`, `SYNAPSE_HTTP_RETRY_INITIAL_DELAY_SEC`, `SYNAPSE_HTTP_RETRY_MAX_DELAY_SEC`, `SYNAPSE_HTTP_RETRY_JITTER_RATIO`). Defaults to `max_retries=0` to preserve L2.2 no-retry behavior unless explicitly enabled.
+- Supports bounded exponential backoff, randomized jitter (`0.0..0.5`), and safe `Retry-After` parsing (delta-seconds or HTTP-date) capped at `max_delay_sec`.
+- **Safety rules:**
+  - `GET` retries timeouts, retryable connection categories (`connection_refused`, `dns_failure`, `network_error`), and `{502, 503, 504}`.
+  - `POST` is never retried unless both `allow_post_retry=True` and `idempotent=True` are specified.
+  - Never retries `4xx` (including `400`, `401`, `403`, `404`, `422`) or `tls_error`.
+  - Never swallows `asyncio.CancelledError`; cancellation aborts retries immediately.
+- Uses `asyncio.Lock` around both `start()` and `close()` so concurrent requests reuse a single `httpx.AsyncClient` and shutdown stays clean and idempotent.
 
 ## Technology Preparation (Python 3.12+)
 
