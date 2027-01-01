@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Activity, Cpu, Mic, Radio, ShieldCheck } from 'lucide-react';
+import { Clock3, Cpu, Mic, ShieldAlert, ShieldCheck, Wifi, WifiOff } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { AssistantMode } from '../../types';
 import { Badge } from '../common/Badge';
@@ -21,15 +21,7 @@ export function AssistantStatusHero() {
 
   const onlineDevices = devices.filter((d) => d.status === 'online');
   const standbyDevices = devices.filter((d) => d.status === 'standby');
-  const windowsCount = devices.filter((d) => d.platform === 'windows').length;
-  const androidCount = devices.filter((d) => d.platform === 'android').length;
-
-  const avgLatency =
-    onlineDevices.length > 0
-      ? Math.round(
-          onlineDevices.reduce((sum, d) => sum + (d.latencyMs ?? 0), 0) / onlineDevices.length,
-        )
-      : 0;
+  const offlineCount = devices.length - onlineDevices.length - standbyDevices.length;
 
   const headline =
     assistantMode === 'online'
@@ -153,31 +145,32 @@ export function AssistantStatusHero() {
       <dl className="relative mt-6 grid grid-cols-2 gap-3 border-t border-[var(--border-subtle)] pt-5 sm:grid-cols-4">
         <StatTile
           variant="inset"
-          label="Devices Reachable"
-          value={onlineDevices.length + standbyDevices.length}
+          label="Online Devices"
+          value={onlineDevices.length}
           suffix={`of ${devices.length}`}
-          icon={Radio}
+          icon={Wifi}
           iconClassName="text-emerald-300"
         />
         <StatTile
           variant="inset"
-          label="Avg Mesh Latency"
-          value={avgLatency > 0 ? `${avgLatency} ms` : '—'}
-          icon={Activity}
-          iconClassName="text-blue-300"
+          label="Standby"
+          value={standbyDevices.length}
+          icon={Clock3}
+          iconClassName="text-amber-300"
         />
         <StatTile
           variant="inset"
-          label="Platform Mix"
-          value={`${windowsCount}W · ${androidCount}A`}
-          suffix="Win / And"
+          label="Offline"
+          value={offlineCount}
+          icon={WifiOff}
+          iconClassName={offlineCount > 0 ? 'text-rose-300' : 'text-slate-400'}
         />
         <StatTile
           variant="inset"
           label="Security Posture"
           value={openAlerts > 0 ? 'Review' : 'Protected'}
-          suffix={openAlerts > 0 ? `${openAlerts} alert(s)` : 'Mock'}
-          icon={ShieldCheck}
+          suffix={openAlerts > 0 ? `${openAlerts} alert(s)` : undefined}
+          icon={openAlerts > 0 ? ShieldAlert : ShieldCheck}
           iconClassName={openAlerts > 0 ? 'text-amber-300' : 'text-purple-300'}
         />
       </dl>

@@ -1,17 +1,15 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
+  ArrowRight,
   Bell,
   CheckCircle2,
   Cpu,
-  Lock,
   Mic,
-  MonitorSmartphone,
   Palette,
   RotateCcw,
   Save,
-  ShieldCheck,
   SlidersHorizontal,
-  User,
 } from 'lucide-react';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
@@ -38,8 +36,6 @@ export function Settings() {
     preferences,
     updatePreferences,
     notify,
-    clearConversation,
-    clearActivities,
     clearNotifications,
     resetPreferencesOnly,
     resetMockData,
@@ -79,7 +75,7 @@ export function Settings() {
       <PageHeader
         eyebrow="Preferences"
         title="Settings"
-        description="Configure profile, application, voice, device, security, notification, and privacy preferences across Synapse AI."
+        description="Configure application, appearance, voice, and notification preferences across Synapse AI."
         actions={
           <>
             <Badge variant="success">
@@ -95,14 +91,14 @@ export function Settings() {
       />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        {/* User Profile Settings */}
+        {/* Profile & Application Preferences */}
         <Card padding="md" className="space-y-4">
           <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] pb-3">
-            <User className="size-4.5 text-[var(--accent-primary)]" aria-hidden="true" />
+            <SlidersHorizontal className="size-4.5 text-[var(--accent-primary)]" aria-hidden="true" />
             <div>
-              <h2 className="text-base font-semibold text-slate-50">User Profile</h2>
+              <h2 className="text-base font-semibold text-slate-50">Profile &amp; Application</h2>
               <p className="text-xs text-[var(--text-muted)]">
-                Local mock identity displayed across sidebar and simulators
+                Local mock profile, default device, and app behavior
               </p>
             </div>
           </div>
@@ -150,44 +146,6 @@ export function Settings() {
               </select>
             </div>
 
-            <div className="flex flex-col justify-end">
-              <p className="text-xs font-medium text-slate-200">Account Role</p>
-              <div className="mt-2">
-                <Badge variant="purple">Primary Admin (Mock)</Badge>
-              </div>
-            </div>
-          </div>
-        </Card>
-
-        {/* Application Preferences */}
-        <Card padding="md" className="space-y-4">
-          <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] pb-3">
-            <SlidersHorizontal className="size-4.5 text-[var(--accent-primary)]" aria-hidden="true" />
-            <div>
-              <h2 className="text-base font-semibold text-slate-50">Application Preferences</h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Interface language and desktop client behavior
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="pref-language" className="block text-xs font-medium text-slate-200">
-                Interface language
-              </label>
-              <select
-                id="pref-language"
-                value={preferences.language}
-                onChange={(event) => updatePreferences({ language: event.target.value })}
-                className="synapse-input mt-1.5"
-              >
-                <option value="English (US)">English (US)</option>
-                <option value="English (UK)">English (UK)</option>
-                <option value="English (IN)">English (IN)</option>
-              </select>
-            </div>
-
             <div>
               <label htmlFor="pref-default-device" className="block text-xs font-medium text-slate-200">
                 Default target device
@@ -205,20 +163,42 @@ export function Settings() {
                 ))}
               </select>
             </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="pref-language" className="block text-xs font-medium text-slate-200">
+                Interface language
+              </label>
+              <select
+                id="pref-language"
+                value={preferences.language}
+                onChange={(event) => updatePreferences({ language: event.target.value })}
+                className="synapse-input mt-1.5"
+              >
+                <option value="English (US)">English (US)</option>
+                <option value="English (UK)">English (UK)</option>
+                <option value="English (IN)">English (IN)</option>
+              </select>
+            </div>
           </div>
 
           <div className="space-y-4 border-t border-[var(--border-subtle)] pt-3">
             <ToggleSwitch
               label="Launch companion agent on system startup"
-              description="Mock setting stored for future Windows and Android desktop clients."
+              description="Reserved setting for future Windows and Android clients."
               checked={preferences.launchOnStartup}
               onChange={(next) => updatePreferences({ launchOnStartup: next })}
             />
             <ToggleSwitch
               label="Minimize to system tray on close"
-              description="Keep the desktop agent reachable in the background (mock preference)."
+              description="Keep the desktop agent reachable in the background (mock)."
               checked={preferences.minimizeToTray}
               onChange={(next) => updatePreferences({ minimizeToTray: next })}
+            />
+            <ToggleSwitch
+              label="Persist mock conversation locally"
+              description="Save simulated chat messages in browser localStorage across reloads."
+              checked={preferences.saveLocalHistory}
+              onChange={(next) => updatePreferences({ saveLocalHistory: next })}
             />
           </div>
         </Card>
@@ -266,7 +246,7 @@ export function Settings() {
           <div className="space-y-4 border-t border-[var(--border-subtle)] pt-3">
             <ToggleSwitch
               label="Compact dashboard density"
-              description="Reduces card padding and section spacing for high-information screens."
+              description="Reduces card padding and section spacing for denser screens."
               checked={preferences.compactDensity}
               onChange={(next) => updatePreferences({ compactDensity: next })}
             />
@@ -276,6 +256,19 @@ export function Settings() {
               checked={preferences.reducedEffects}
               onChange={(next) => updatePreferences({ reducedEffects: next })}
             />
+          </div>
+
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[#050e0c]/75 p-3.5 text-xs">
+            <p className="text-[var(--text-secondary)]">
+              PIN, MFA, and session timeout policies are managed directly on the Security page to avoid duplicate controls.
+            </p>
+            <Link
+              to="/security"
+              className="mt-2 inline-flex items-center gap-1.5 font-medium text-[var(--accent-primary)] hover:underline"
+            >
+              <span>Open Security policies</span>
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
           </div>
         </Card>
 
@@ -403,152 +396,6 @@ export function Settings() {
           </div>
         </Card>
 
-        {/* Device Preferences */}
-        <Card padding="md" className="space-y-4">
-          <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] pb-3">
-            <MonitorSmartphone
-              className="size-4.5 text-[var(--accent-secondary)]"
-              aria-hidden="true"
-            />
-            <div>
-              <h2 className="text-base font-semibold text-slate-50">Device Preferences</h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Simulated connection defaults for Windows and Android endpoints
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="pref-network-mode" className="block text-xs font-medium text-slate-200">
-                Preferred connection mode
-              </label>
-              <select
-                id="pref-network-mode"
-                value={preferences.preferredNetworkMode}
-                onChange={(event) =>
-                  updatePreferences({
-                    preferredNetworkMode: event.target.value as AppPreferences['preferredNetworkMode'],
-                  })
-                }
-                className="synapse-input mt-1.5"
-              >
-                <option value="Wi-Fi & Ethernet Mesh">Wi-Fi &amp; Ethernet Mesh</option>
-                <option value="Wi-Fi Only">Wi-Fi Only</option>
-                <option value="Manual Approval">Manual Approval</option>
-              </select>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between text-xs">
-                <label htmlFor="pref-heartbeat" className="font-medium text-slate-200">
-                  Heartbeat interval
-                </label>
-                <span className="font-mono text-emerald-300 tabular-nums">
-                  {preferences.heartbeatIntervalSec}s
-                </span>
-              </div>
-              <input
-                id="pref-heartbeat"
-                type="range"
-                min={5}
-                max={60}
-                step={5}
-                value={preferences.heartbeatIntervalSec}
-                onChange={(event) =>
-                  updatePreferences({ heartbeatIntervalSec: Number(event.target.value) })
-                }
-                className="synapse-range mt-2"
-              />
-            </div>
-          </div>
-
-          <div className="border-t border-[var(--border-subtle)] pt-3">
-            <ToggleSwitch
-              label="Auto-reconnect mock devices on startup"
-              description="Reserved flag for future local-mesh discovery and reconnection."
-              checked={preferences.autoReconnectMock}
-              onChange={(next) => updatePreferences({ autoReconnectMock: next })}
-            />
-          </div>
-        </Card>
-
-        {/* Security Preferences */}
-        <Card padding="md" className="space-y-4">
-          <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] pb-3">
-            <ShieldCheck className="size-4.5 text-emerald-300" aria-hidden="true" />
-            <div>
-              <h2 className="text-base font-semibold text-slate-50">Security Preferences</h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Synced directly with the Security page (mock policies only)
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="pref-pin-length" className="block text-xs font-medium text-slate-200">
-                Minimum PIN length
-              </label>
-              <select
-                id="pref-pin-length"
-                value={preferences.pinLength}
-                onChange={(event) =>
-                  updatePreferences({
-                    pinLength: Number(event.target.value) as AppPreferences['pinLength'],
-                  })
-                }
-                disabled={!preferences.pinAuthEnabled}
-                className="synapse-input mt-1.5"
-              >
-                <option value={4}>4 digits</option>
-                <option value={6}>6 digits</option>
-                <option value={8}>8 digits</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="pref-session-timeout" className="block text-xs font-medium text-slate-200">
-                Session timeout
-              </label>
-              <select
-                id="pref-session-timeout"
-                value={preferences.sessionTimeoutMin}
-                onChange={(event) =>
-                  updatePreferences({ sessionTimeoutMin: Number(event.target.value) })
-                }
-                className="synapse-input mt-1.5"
-              >
-                <option value={15}>15 minutes</option>
-                <option value={30}>30 minutes</option>
-                <option value={60}>1 hour</option>
-                <option value={240}>4 hours</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="space-y-4 border-t border-[var(--border-subtle)] pt-3">
-            <ToggleSwitch
-              label="Require PIN / password unlock (mock)"
-              description="No real credentials are stored or validated in this prototype."
-              checked={preferences.pinAuthEnabled}
-              onChange={(next) => updatePreferences({ pinAuthEnabled: next })}
-            />
-            <ToggleSwitch
-              label="Multi-factor authentication (MFA)"
-              description={`Preferred method: ${preferences.mfaMethod}.`}
-              checked={preferences.mfaEnabled}
-              onChange={(next) => updatePreferences({ mfaEnabled: next })}
-            />
-            <ToggleSwitch
-              label="Auto-lock idle sessions"
-              description="Lock simulated sessions after the timeout period elapses."
-              checked={preferences.autoLockOnIdle}
-              onChange={(next) => updatePreferences({ autoLockOnIdle: next })}
-            />
-          </div>
-        </Card>
-
         {/* Notifications */}
         <Card padding="md" className="space-y-4">
           <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
@@ -593,46 +440,9 @@ export function Settings() {
             </Button>
           </div>
         </Card>
-
-        {/* Privacy Controls */}
-        <Card padding="md" className="space-y-4">
-          <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] pb-3">
-            <Lock className="size-4.5 text-[var(--accent-primary)]" aria-hidden="true" />
-            <div>
-              <h2 className="text-base font-semibold text-slate-50">Privacy Controls</h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Control local browser storage and simulated telemetry sharing
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <ToggleSwitch
-              label="Persist mock conversation locally"
-              description="Store simulated chat messages in browser localStorage across reloads."
-              checked={preferences.saveLocalHistory}
-              onChange={(next) => updatePreferences({ saveLocalHistory: next })}
-            />
-            <ToggleSwitch
-              label="Share simulated device telemetry"
-              description="Allow mock battery and latency stats to show inside overview cards."
-              checked={preferences.shareMockTelemetry}
-              onChange={(next) => updatePreferences({ shareMockTelemetry: next })}
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-3">
-            <Button variant="secondary" size="sm" onClick={clearConversation}>
-              Clear Voice History
-            </Button>
-            <Button variant="secondary" size="sm" onClick={clearActivities}>
-              Clear Activity Log
-            </Button>
-          </div>
-        </Card>
       </div>
 
-      {/* Application Info, Backend Integration Status & Reset */}
+      {/* Application Info, Backend Status & Reset */}
       <Card padding="md">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-3">
@@ -642,7 +452,7 @@ export function Settings() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-semibold text-slate-50">
-                  Synapse AI — Application Information
+                  Synapse AI — Application Info
                 </h2>
                 <Badge variant="neutral">v{SERVICE_CONFIG.appVersion}</Badge>
                 <Badge variant="purple">
@@ -650,8 +460,8 @@ export function Settings() {
                 </Badge>
               </div>
               <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                React 19 · Vite 6 · TypeScript 5.8 · Tailwind CSS 4 · Frontend service interfaces
-                prepared in <code className="font-mono text-slate-200">src/services/</code>.
+                React 19 · Vite 6 · TypeScript 5.8 · Tailwind CSS 4 · Integration interfaces in{' '}
+                <code className="font-mono text-slate-200">src/services/</code>.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Badge variant={INTEGRATION_STATUS.windowsBackend ? 'success' : 'blue'}>
@@ -692,7 +502,7 @@ export function Settings() {
       <ConfirmDialog
         open={confirmResetPrefsOpen}
         title="Reset preferences to defaults?"
-        description="Restores profile, appearance, voice, device, notification, security, and privacy settings while keeping devices and users."
+        description="Restores profile, appearance, voice, and notification settings while keeping devices and users."
         confirmLabel="Reset Preferences"
         destructive
         onConfirm={() => {

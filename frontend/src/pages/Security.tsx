@@ -4,7 +4,6 @@ import {
   Ban,
   Check,
   CheckCircle2,
-  Fingerprint,
   History,
   KeyRound,
   Laptop,
@@ -28,7 +27,6 @@ import { PageHeader } from '../components/common/PageHeader';
 import { SegmentedControl } from '../components/common/SegmentedControl';
 import { StatTile } from '../components/common/StatTile';
 import { ToggleSwitch } from '../components/common/ToggleSwitch';
-import { AuthSimulators } from '../components/security/AuthSimulators';
 import { useApp } from '../context/AppContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import type {
@@ -182,13 +180,10 @@ export function Security() {
     toggleUserDeviceAccess,
     revokeSession,
     revokeOtherSessions,
-    logLoginEvent,
     acknowledgeSecurityEvent,
-    simulateSuspiciousAlert,
     toggleAuthMethod,
     togglePermission,
     updatePreferences,
-    notify,
   } = useApp();
 
   const [addUserOpen, setAddUserOpen] = useState(false);
@@ -197,6 +192,7 @@ export function Security() {
   const [revokeAllSessionsOpen, setRevokeAllSessionsOpen] = useState(false);
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [permissionFilter, setPermissionFilter] = useState<PermissionFilter>('all');
+  const [historyTab, setHistoryTab] = useState<'security' | 'login'>('security');
   const [permUserId, setPermUserId] = useState<string>(() => users[0]?.id ?? '');
 
   const selectedPermUser = useMemo(
@@ -278,51 +274,27 @@ export function Security() {
     return groups;
   }, [permissions, permissionFilter]);
 
-  const activeAuthCount = authMethods.filter((m) => m.enabled).length;
   const activeUsersCount = users.filter((u) => u.status === 'active').length;
   const activeSessionsCount = sessions.filter((s) => s.status === 'active').length;
   const otherActiveSessionsCount = sessions.filter((s) => s.status === 'active' && !s.current).length;
-
-  const handleSimulatedAuthResult = (method: string, success: boolean) => {
-    logLoginEvent({
-      userName: preferences.displayName,
-      deviceName: 'Web Console',
-      method,
-      location: '192.168.1.42 · Local Preview',
-      status: success ? 'success' : 'failed',
-    });
-    notify({
-      title: success ? `${method} verified (simulated)` : `${method} failed (simulated)`,
-      description: 'Preview only — no real biometric or credential check occurred.',
-      variant: success ? 'success' : 'error',
-      kind: 'system',
-    });
-  };
 
   return (
     <>
       <PageHeader
         eyebrow="Access & Trust"
         title="Security"
-        description="Manage authorised user roles, mock biometric simulators, PIN/MFA rules, device-specific permissions, sessions, and security alerts."
+        description="Manage authorised users, device access, authentication policies, active sessions, and permissions."
         actions={
-          <>
-            <Button variant="secondary" size="md" onClick={simulateSuspiciousAlert}>
-              <ShieldAlert className="size-4 text-amber-300" aria-hidden="true" />
-              <span>Simulate Alert</span>
-            </Button>
-            <Button variant="primary" size="md" onClick={() => setAddUserOpen(true)}>
-              <UserPlus className="size-4" aria-hidden="true" />
-              <span>Add Mock User</span>
-            </Button>
-          </>
+          <Button variant="primary" size="md" onClick={() => setAddUserOpen(true)}>
+            <UserPlus className="size-4" aria-hidden="true" />
+            <span>Add Mock User</span>
+          </Button>
         }
       />
 
       <InfoBanner tone="purple">
-        <strong>Simulated Security UI Only:</strong> Fingerprint scanning, voice authentication,
-        PIN/MFA toggles, and session revocation are interactive frontend previews. No real
-        biometric sensors, credentials, or backend identity enforcement are active.
+        <strong>Simulated UI Only:</strong> Authentication toggles, user access records, and
+        permission policies are frontend previews with no live enforcement yet.
       </InfoBanner>
 
       {/* Suspicious Access Warning Banner */}
@@ -368,7 +340,7 @@ export function Security() {
       )}
 
       {/* Security Summary */}
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatTile
           label="Security Posture"
           value={unacknowledgedAlerts.length > 0 ? 'Review' : 'Protected'}
@@ -387,12 +359,6 @@ export function Security() {
           value={activeSessionsCount}
           icon={Laptop}
           iconClassName="text-blue-300"
-        />
-        <StatTile
-          label="Auth Methods Enabled"
-          value={`${activeAuthCount} / ${authMethods.length}`}
-          icon={Fingerprint}
-          iconClassName="text-emerald-300"
         />
       </dl>
 
@@ -625,22 +591,6 @@ export function Security() {
         </ul>
       </Card>
 
-      {/* Simulated Biometric & Voice Authentication */}
-      <section aria-labelledby="auth-sim-heading" className="space-y-3.5">
-        <div>
-          <h2 id="auth-sim-heading" className="text-lg font-semibold text-slate-50">
-            Biometric &amp; Voice Authentication Preview
-          </h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            Interactive mock verification interfaces (no real scanning or microphone capture)
-          </p>
-        </div>
-        <AuthSimulators
-          activeUserName={preferences.displayName}
-          onResult={handleSimulatedAuthResult}
-        />
-      </section>
-
       {/* PIN / Password & MFA Settings */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card padding="md" className="space-y-4">
@@ -648,10 +598,10 @@ export function Security() {
             <LockKeyhole className="size-4.5 text-[var(--accent-primary)]" aria-hidden="true" />
             <div>
               <h2 className="text-base font-semibold text-slate-50">
-                PIN, Password &amp; MFA Policies
+                Authentication &amp; Session Policies
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
-                Synced with Settings · mock preferences only (no secrets stored)
+                Mock policies only — no real credentials or secrets stored
               </p>
             </div>
           </div>
@@ -664,7 +614,7 @@ export function Security() {
               onChange={(next) => updatePreferences({ pinAuthEnabled: next })}
             />
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
                 <label htmlFor="sec-pin-length" className="block text-xs font-medium text-slate-200">
                   Minimum PIN length
@@ -681,14 +631,14 @@ export function Security() {
                   className="synapse-input mt-1.5"
                 >
                   <option value={4}>4 digits</option>
-                  <option value={6}>6 digits (Recommended)</option>
+                  <option value={6}>6 digits</option>
                   <option value={8}>8 digits</option>
                 </select>
               </div>
 
               <div>
                 <label htmlFor="sec-mfa-method" className="block text-xs font-medium text-slate-200">
-                  MFA factor preference
+                  MFA factor
                 </label>
                 <select
                   id="sec-mfa-method"
@@ -702,8 +652,27 @@ export function Security() {
                   className="synapse-input mt-1.5"
                 >
                   <option value="Authenticator App">Authenticator App</option>
-                  <option value="Hardware Key">Hardware Key (FIDO2)</option>
+                  <option value="Hardware Key">Hardware Key</option>
                   <option value="Backup Codes">Backup Codes</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="sec-session-timeout" className="block text-xs font-medium text-slate-200">
+                  Session timeout
+                </label>
+                <select
+                  id="sec-session-timeout"
+                  value={preferences.sessionTimeoutMin}
+                  onChange={(event) =>
+                    updatePreferences({ sessionTimeoutMin: Number(event.target.value) })
+                  }
+                  className="synapse-input mt-1.5"
+                >
+                  <option value={15}>15 min</option>
+                  <option value={30}>30 min</option>
+                  <option value={60}>1 hour</option>
+                  <option value={240}>4 hours</option>
                 </select>
               </div>
             </div>
@@ -713,6 +682,12 @@ export function Security() {
               description="Require a second verification step for new device pairing (mock)."
               checked={preferences.mfaEnabled}
               onChange={(next) => updatePreferences({ mfaEnabled: next })}
+            />
+            <ToggleSwitch
+              label="Auto-lock idle sessions"
+              description="Lock simulated sessions after the timeout period elapses."
+              checked={preferences.autoLockOnIdle}
+              onChange={(next) => updatePreferences({ autoLockOnIdle: next })}
             />
             <ToggleSwitch
               label="Require uppercase & symbol in passwords"
@@ -889,62 +864,32 @@ export function Security() {
         </ul>
       </Card>
 
-      {/* Login Activity & Security Event History */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Card padding="md" className="space-y-3.5">
-          <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3">
+      {/* Combined Security & Login History */}
+      <Card padding="md" className="space-y-4">
+        <div className="flex flex-col gap-3 border-b border-[var(--border-subtle)] pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
             <History className="size-4.5 text-[var(--accent-primary)]" aria-hidden="true" />
             <div>
-              <h2 className="text-base font-semibold text-slate-50">Login Activity History</h2>
+              <h2 className="text-base font-semibold text-slate-50">Audit &amp; Login History</h2>
               <p className="text-xs text-[var(--text-muted)]">
-                Recent mock verification and sign-in attempts
+                Recent mock security events and sign-in attempts
               </p>
             </div>
           </div>
-          <ul className="divide-y divide-[var(--border-subtle)]">
-            {loginHistory.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-col gap-1.5 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0">
-                  <p className="font-medium text-slate-100">
-                    {item.userName} · {item.deviceName}
-                  </p>
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    {item.method} · {item.location} · {item.timestamp}
-                  </p>
-                </div>
-                <Badge
-                  variant={
-                    item.status === 'success'
-                      ? 'success'
-                      : item.status === 'suspicious'
-                        ? 'danger'
-                        : 'warning'
-                  }
-                >
-                  {item.status === 'success'
-                    ? 'Success'
-                    : item.status === 'suspicious'
-                      ? 'Suspicious'
-                      : 'Failed'}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        </Card>
+          <SegmentedControl
+            ariaLabel="Switch history log"
+            options={[
+              { id: 'security' as const, label: 'Security Events', count: securityEvents.length },
+              { id: 'login' as const, label: 'Login Activity', count: loginHistory.length },
+            ]}
+            value={historyTab}
+            onChange={setHistoryTab}
+            size="sm"
+            tone="neutral"
+          />
+        </div>
 
-        <Card padding="md" className="space-y-3.5">
-          <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3">
-            <ShieldAlert className="size-4.5 text-amber-300" aria-hidden="true" />
-            <div>
-              <h2 className="text-base font-semibold text-slate-50">Security Event History</h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Audit log of flagged access alerts and trust changes
-              </p>
-            </div>
-          </div>
+        {historyTab === 'security' ? (
           <ul className="space-y-2.5">
             {securityEvents.map((event) => (
               <li
@@ -996,8 +941,41 @@ export function Security() {
               </li>
             ))}
           </ul>
-        </Card>
-      </div>
+        ) : (
+          <ul className="divide-y divide-[var(--border-subtle)]">
+            {loginHistory.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-col gap-1.5 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <p className="font-medium text-slate-100">
+                    {item.userName} · {item.deviceName}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    {item.method} · {item.location} · {item.timestamp}
+                  </p>
+                </div>
+                <Badge
+                  variant={
+                    item.status === 'success'
+                      ? 'success'
+                      : item.status === 'suspicious'
+                        ? 'danger'
+                        : 'warning'
+                  }
+                >
+                  {item.status === 'success'
+                    ? 'Success'
+                    : item.status === 'suspicious'
+                      ? 'Suspicious'
+                      : 'Failed'}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       {/* Authentication Methods */}
       <section aria-labelledby="auth-methods-heading" className="space-y-3.5">

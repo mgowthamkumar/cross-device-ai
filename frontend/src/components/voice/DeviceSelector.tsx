@@ -1,14 +1,11 @@
 import {
   AlertTriangle,
-  Laptop,
-  Monitor,
   Power,
   Radio,
-  Smartphone,
-  Tablet,
   WifiOff,
 } from 'lucide-react';
 import type { Device } from '../../types';
+import { getDeviceIcon } from '../../utils/deviceDisplay';
 import { Badge } from '../common/Badge';
 import { BatteryLevel } from '../common/BatteryLevel';
 import { Button } from '../common/Button';
@@ -20,19 +17,6 @@ interface DeviceSelectorProps {
   selectedTargetId: string;
   onSelectTarget: (targetId: string) => void;
   onReconnectDevice: (deviceId: string) => void;
-}
-
-function getDeviceIcon(formFactor: Device['formFactor']) {
-  switch (formFactor) {
-    case 'desktop':
-      return Monitor;
-    case 'laptop':
-      return Laptop;
-    case 'tablet':
-      return Tablet;
-    default:
-      return Smartphone;
-  }
 }
 
 export function DeviceSelector({

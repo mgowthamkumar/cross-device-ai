@@ -175,27 +175,14 @@ export function SidebarContent({
             title={`${modeLabel} · ${preferences.displayName}`}
             className="flex flex-col items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[#071310]/82 py-3"
           >
-            <span className="relative flex size-2.5">
-              {assistantMode === 'online' && (
-                <span
-                  aria-hidden="true"
-                  className="animate-status-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"
-                />
-              )}
-              <span className={`relative inline-flex size-2.5 rounded-full ${modeDot}`} />
-            </span>
+            <span className={`size-2.5 rounded-full ${modeDot}`} aria-hidden="true" />
             <Sparkles className="size-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
           </div>
         ) : (
           <div className="rounded-2xl border border-[var(--border-subtle)] bg-[#071310]/82 p-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="relative flex size-2 shrink-0" aria-hidden="true">
-                  {assistantMode === 'online' && (
-                    <span className="animate-status-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  )}
-                  <span className={`relative inline-flex size-2 rounded-full ${modeDot}`} />
-                </span>
+                <span className={`size-2 shrink-0 rounded-full ${modeDot}`} aria-hidden="true" />
                 <span className="truncate text-xs font-medium text-slate-100">{modeLabel}</span>
               </div>
               <Sparkles className="size-3.5 shrink-0 text-[var(--accent-secondary)]" aria-hidden="true" />

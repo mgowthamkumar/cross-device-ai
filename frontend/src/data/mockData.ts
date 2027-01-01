@@ -794,9 +794,6 @@ export const INITIAL_PREFERENCES: AppPreferences = {
   securityAlerts: true,
   offlineAlerts: true,
   saveLocalHistory: true,
-  autoReconnectMock: true,
-  preferredNetworkMode: 'Wi-Fi & Ethernet Mesh',
-  heartbeatIntervalSec: 15,
   pinAuthEnabled: true,
   pinLength: 6,
   passwordRequireUpper: true,
@@ -805,5 +802,4 @@ export const INITIAL_PREFERENCES: AppPreferences = {
   sessionTimeoutMin: 30,
   autoLockOnIdle: true,
   suspiciousLoginAlerts: true,
-  shareMockTelemetry: true,
 };

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { Badge } from '../components/common/Badge';
 import { Card } from '../components/common/Card';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
@@ -17,14 +17,7 @@ import {
   useVoiceSimulation,
   type VoiceFeedbackEvent,
 } from '../hooks/useVoiceSimulation';
-import type { VoiceCommandCategoryId, VoiceState } from '../types';
-
-const STATE_BADGE: Record<VoiceState, { label: string; variant: 'neutral' | 'blue' | 'purple' | 'success' }> = {
-  idle: { label: 'Ready', variant: 'neutral' },
-  listening: { label: 'Listening', variant: 'blue' },
-  processing: { label: 'Processing', variant: 'purple' },
-  speaking: { label: 'Responding', variant: 'success' },
-};
+import type { VoiceCommandCategoryId } from '../types';
 
 export function VoiceAssistant() {
   useDocumentTitle('Voice Assistant');
@@ -135,33 +128,6 @@ export function VoiceAssistant() {
     onFeedback: showFeedback,
   });
 
-  const handleToggleVoiceResponses = () => {
-    const next = !preferences.voiceResponsesEnabled;
-    updatePreferences({ voiceResponsesEnabled: next });
-    showFeedback({
-      type: 'info',
-      title: next ? 'Simulated voice responses enabled' : 'Voice responses muted',
-      description: next
-        ? `${preferences.voiceStyle} speaking state will animate on replies.`
-        : 'Assistant replies will appear as text only.',
-    });
-  };
-
-  const handleReconnectDevice = (deviceId: string) => {
-    const target = devices.find((d) => d.id === deviceId);
-    toggleDeviceStatus(deviceId);
-    if (target) {
-      showFeedback(
-        {
-          type: 'success',
-          title: `${target.name} reconnected (mock)`,
-          description: 'Ready to receive simulated voice commands.',
-        },
-        { skipToast: true },
-      );
-    }
-  };
-
   const handleInsertCommand = (command: string) => {
     setDraft(command);
     inputRef.current?.focus();
@@ -189,30 +155,32 @@ export function VoiceAssistant() {
     });
   };
 
-  const stateBadge = STATE_BADGE[voiceState];
+  const handleReconnectDevice = (deviceId: string) => {
+    const target = devices.find((d) => d.id === deviceId);
+    toggleDeviceStatus(deviceId);
+    if (target) {
+      showFeedback(
+        {
+          type: 'success',
+          title: `${target.name} reconnected (mock)`,
+          description: 'Ready to receive simulated voice commands.',
+        },
+        { skipToast: true },
+      );
+    }
+  };
 
   return (
     <>
       <PageHeader
         eyebrow="Neural Interface"
         title="Voice Assistant"
-        description="Interactive simulated voice console for Windows and Android commands, category routing, device selection, and voice preferences."
+        description="Run simulated voice or typed commands across connected Windows and Android devices."
         actions={
-          <>
-            <Badge variant={stateBadge.variant}>{stateBadge.label}</Badge>
-            <Badge variant={preferences.voiceResponsesEnabled ? 'success' : 'warning'}>
-              {preferences.voiceResponsesEnabled ? (
-                <Volume2 className="size-3.5" aria-hidden="true" />
-              ) : (
-                <VolumeX className="size-3.5" aria-hidden="true" />
-              )}
-              <span>{preferences.voiceResponsesEnabled ? 'Voice On' : 'Text Only'}</span>
-            </Badge>
-            <Badge variant="purple">
-              <Sparkles className="size-3.5" aria-hidden="true" />
-              <span>Simulated Mode</span>
-            </Badge>
-          </>
+          <Badge variant="purple">
+            <Sparkles className="size-3.5" aria-hidden="true" />
+            <span>Simulated Mode</span>
+          </Badge>
         }
       />
 
@@ -243,13 +211,11 @@ export function VoiceAssistant() {
             <VoiceOrb
               state={voiceState}
               liveTranscript={liveTranscript}
-              voiceLanguage={preferences.voiceLanguage}
               speechSpeed={preferences.speechSpeed}
               voiceResponsesEnabled={preferences.voiceResponsesEnabled}
               targetOffline={targetOffline}
               onToggle={toggleMicrophone}
               onStop={stopSimulation}
-              onToggleVoiceResponses={handleToggleVoiceResponses}
             />
           </Card>
         </div>

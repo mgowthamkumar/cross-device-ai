@@ -13,13 +13,11 @@ import { WaveformVisualizer } from './WaveformVisualizer';
 interface VoiceOrbProps {
   state: VoiceState;
   liveTranscript: string;
-  voiceLanguage: string;
   speechSpeed: number;
   voiceResponsesEnabled: boolean;
   targetOffline?: boolean;
   onToggle: () => void;
   onStop: () => void;
-  onToggleVoiceResponses: () => void;
 }
 
 const stateCopy: Record<VoiceState, { label: string; hint: string; pill: string }> = {
@@ -57,13 +55,11 @@ const STAGE_STEPS: { id: VoiceState; label: string }[] = [
 export function VoiceOrb({
   state,
   liveTranscript,
-  voiceLanguage,
   speechSpeed,
   voiceResponsesEnabled,
   targetOffline = false,
   onToggle,
   onStop,
-  onToggleVoiceResponses,
 }: VoiceOrbProps) {
   const isActive = state !== 'idle';
   const isMicActive = state === 'listening';
@@ -90,21 +86,13 @@ export function VoiceOrb({
               : 'border-[var(--border-subtle)] bg-[#06110e]/85 text-[var(--text-secondary)]'
           }`}
         >
-          <span className="relative flex size-2 shrink-0" aria-hidden="true">
-            {isMicActive && (
-              <span className="animate-status-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
-            )}
-            <span
-              className={`relative inline-flex size-2 rounded-full ${
-                isMicActive ? 'bg-cyan-300' : 'bg-slate-500'
-              }`}
-            />
-          </span>
+          <span
+            aria-hidden="true"
+            className={`size-2 shrink-0 rounded-full ${
+              isMicActive ? 'bg-cyan-300' : 'bg-slate-500'
+            }`}
+          />
           <span>{isMicActive ? 'Mic Active' : 'Mic Inactive'}</span>
-        </span>
-
-        <span className="rounded-full border border-[var(--border-subtle)] bg-[#06110e]/85 px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-muted)]">
-          {voiceLanguage}
         </span>
 
         {!voiceResponsesEnabled && (
@@ -250,8 +238,8 @@ export function VoiceOrb({
         />
       </div>
 
-      {/* Primary Mic Controls */}
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+      {/* Primary Mic Control */}
+      <div className="mt-4 flex justify-center">
         <button
           type="button"
           onClick={isActive ? onStop : onToggle}
@@ -270,30 +258,6 @@ export function VoiceOrb({
             <>
               <Mic className="size-3.5" aria-hidden="true" />
               <span>Start Voice Command</span>
-            </>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleVoiceResponses}
-          aria-pressed={voiceResponsesEnabled}
-          aria-label={voiceResponsesEnabled ? 'Mute simulated voice responses' : 'Enable simulated voice responses'}
-          className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors ${
-            voiceResponsesEnabled
-              ? 'border-[var(--border-default)] bg-[#081512]/90 text-slate-200 hover:border-emerald-300/45 hover:bg-[#102620]'
-              : 'border-amber-400/40 bg-amber-500/12 text-amber-200 hover:bg-amber-500/20'
-          }`}
-        >
-          {voiceResponsesEnabled ? (
-            <>
-              <Volume2 className="size-3.5 text-emerald-300" aria-hidden="true" />
-              <span>Voice On</span>
-            </>
-          ) : (
-            <>
-              <VolumeX className="size-3.5 text-amber-300" aria-hidden="true" />
-              <span>Muted</span>
             </>
           )}
         </button>

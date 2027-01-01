@@ -1,55 +1,20 @@
 import {
-  Laptop,
-  Monitor,
   Power,
   Radio,
   ShieldAlert,
   ShieldCheck,
-  Smartphone,
-  Tablet,
 } from 'lucide-react';
-import type { Device, DeviceCapability } from '../../types';
+import type { Device } from '../../types';
+import {
+  FORM_FACTOR_LABELS,
+  getConnectionQuality,
+  getDeviceIcon,
+} from '../../utils/deviceDisplay';
 import { Badge } from '../common/Badge';
 import { BatteryLevel } from '../common/BatteryLevel';
 import { Button } from '../common/Button';
 import { Card } from '../common/Card';
 import { StatusIndicator } from '../common/StatusIndicator';
-
-const capabilityLabels: Record<DeviceCapability, string> = {
-  voice: 'Voice',
-  clipboard: 'Clipboard',
-  files: 'Files',
-  media: 'Media',
-  notifications: 'Alerts',
-  lock: 'Lock',
-};
-
-const formFactorLabels: Record<Device['formFactor'], string> = {
-  desktop: 'Desktop',
-  laptop: 'Laptop',
-  phone: 'Phone',
-  tablet: 'Tablet',
-};
-
-function getDeviceIcon(formFactor: Device['formFactor']) {
-  switch (formFactor) {
-    case 'desktop':
-      return Monitor;
-    case 'laptop':
-      return Laptop;
-    case 'tablet':
-      return Tablet;
-    default:
-      return Smartphone;
-  }
-}
-
-function getLatencyQuality(ms: number | null): { label: string; color: string } {
-  if (ms === null) return { label: 'Unreachable', color: 'text-[var(--text-muted)]' };
-  if (ms <= 20) return { label: 'Excellent', color: 'text-emerald-300' };
-  if (ms <= 35) return { label: 'Good', color: 'text-blue-300' };
-  return { label: 'Fair', color: 'text-amber-300' };
-}
 
 interface DeviceCardProps {
   device: Device;
@@ -72,7 +37,7 @@ export function DeviceCard({
 }: DeviceCardProps) {
   const Icon = getDeviceIcon(device.formFactor);
   const isWindows = device.platform === 'windows';
-  const quality = getLatencyQuality(device.latencyMs);
+  const quality = getConnectionQuality(device);
   const isAuthorised = device.authorizationStatus === 'authorised';
   const isRevoked = device.verificationStatus === 'revoked';
 
@@ -138,7 +103,7 @@ export function DeviceCard({
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Badge variant={isWindows ? 'blue' : 'purple'}>
-            {isWindows ? 'Windows' : 'Android'} · {formFactorLabels[device.formFactor]}
+            {isWindows ? 'Windows' : 'Android'} · {FORM_FACTOR_LABELS[device.formFactor]}
           </Badge>
           {isAuthorised ? (
             <Badge variant="neutral">
@@ -151,7 +116,6 @@ export function DeviceCard({
               <span>{isRevoked ? 'Revoked' : 'Unauthorised'}</span>
             </Badge>
           )}
-          {selected && <Badge variant="success">Selected</Badge>}
         </div>
 
         <dl className="mt-4 grid grid-cols-3 gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[#040c0b]/80 p-2.5 text-xs">
@@ -169,7 +133,7 @@ export function DeviceCard({
             <dt className="text-[var(--text-muted)]">Latency</dt>
             <dd className="mt-0.5 font-mono text-slate-100 tabular-nums">
               {device.latencyMs !== null ? `${device.latencyMs} ms` : '—'}
-              <span className={`block font-sans text-[10px] ${quality.color}`}>
+              <span className={`block font-sans text-[10px] ${quality.textClass}`}>
                 {quality.label}
               </span>
             </dd>
@@ -181,19 +145,6 @@ export function DeviceCard({
             </dd>
           </div>
         </dl>
-
-        {!compact && (
-          <div className="mt-3.5 flex flex-wrap gap-1.5" aria-label="Capabilities">
-            {device.capabilities.map((cap) => (
-              <span
-                key={cap}
-                className="rounded-md border border-[var(--border-subtle)] bg-[#0c1a16] px-2 py-0.5 text-[11px] font-medium text-slate-300"
-              >
-                {capabilityLabels[cap]}
-              </span>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-2">

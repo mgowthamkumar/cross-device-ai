@@ -256,7 +256,6 @@ interface AppContextValue {
   renameDevice: (deviceId: string, nextName: string) => void;
   sendMockHandoff: (deviceId: string, payloadType: 'clipboard' | 'file') => void;
   toggleDeviceStatus: (deviceId: string) => void;
-  toggleDeviceTrust: (deviceId: string) => void;
   toggleDevicePermission: (deviceId: string, key: DevicePermissionKey) => void;
   setAllDevicePermissions: (deviceId: string, enabled: boolean) => void;
   verifyDevice: (deviceId: string) => void;
@@ -273,9 +272,7 @@ interface AppContextValue {
   toggleUserDeviceAccess: (userId: string, deviceId: string) => void;
   revokeSession: (sessionId: string) => void;
   revokeOtherSessions: () => void;
-  logLoginEvent: (input: Omit<LoginActivityEntry, 'id' | 'timestamp'>) => void;
   acknowledgeSecurityEvent: (eventId: string) => void;
-  simulateSuspiciousAlert: () => void;
   toggleAuthMethod: (methodId: string) => void;
   togglePermission: (permissionId: string) => void;
   updatePreferences: (patch: Partial<AppPreferences>) => void;
@@ -649,39 +646,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
     },
     [devices, logActivity, notify],
-  );
-
-  const toggleDeviceTrust = useCallback(
-    (deviceId: string) => {
-      const device = devices.find((d) => d.id === deviceId);
-      if (!device) return;
-      const nextTrusted = !device.trusted;
-      setDevices((prev) =>
-        prev.map((item) =>
-          item.id === deviceId
-            ? {
-                ...item,
-                trusted: nextTrusted,
-                authorizationStatus: nextTrusted ? 'authorised' : 'unauthorised',
-                verificationStatus: nextTrusted
-                  ? item.verificationStatus === 'revoked'
-                    ? 'verified'
-                    : item.verificationStatus
-                  : 'unverified',
-              }
-            : item,
-        ),
-      );
-      logActivity({
-        title: `${device.name} ${nextTrusted ? 'trusted' : 'untrusted'}`,
-        description: `Mock trust badge toggled in device inspector.`,
-        category: 'security',
-        sourceDevice: 'Web Console',
-        targetDevice: device.name,
-        status: 'completed',
-      });
-    },
-    [devices, logActivity],
   );
 
   const toggleDevicePermission = useCallback(
@@ -1198,58 +1162,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, [logActivity, notify]);
 
-  const logLoginEvent = useCallback(
-    (input: Omit<LoginActivityEntry, 'id' | 'timestamp'>) => {
-      const entry: LoginActivityEntry = {
-        ...input,
-        id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        timestamp: `Today, ${formatTimeNow()}`,
-      };
-      setLoginHistory((prev) => [entry, ...prev].slice(0, 16));
-    },
-    [],
-  );
-
   const acknowledgeSecurityEvent = useCallback((eventId: string) => {
     setSecurityEvents((prev) =>
       prev.map((e) => (e.id === eventId ? { ...e, acknowledged: true } : e)),
     );
   }, []);
-
-  const simulateSuspiciousAlert = useCallback(() => {
-    const time = formatTimeNow();
-    const newEvent: SecurityEvent = {
-      id: `sec-${Date.now()}`,
-      title: 'Suspicious device handshake attempt',
-      description:
-        'Unrecognised simulated endpoint attempted to request access using an expired pairing code.',
-      severity: 'critical',
-      timestamp: time,
-      sourceDevice: 'Unknown Device (203.0.113.88)',
-      acknowledged: false,
-    };
-    setSecurityEvents((prev) => [newEvent, ...prev].slice(0, 15));
-    setLoginHistory((prev) =>
-      [
-        {
-          id: `log-${Date.now()}`,
-          userName: 'Unknown Client',
-          deviceName: 'Unrecognised Endpoint',
-          method: 'Expired Code (Mock)',
-          timestamp: `Today, ${time}`,
-          location: '203.0.113.88 · External',
-          status: 'suspicious' as const,
-        },
-        ...prev,
-      ].slice(0, 16),
-    );
-    notify({
-      title: 'Suspicious access alert (simulated)',
-      description: 'Unrecognised handshake flagged in Security.',
-      variant: 'error',
-      kind: 'security',
-    });
-  }, [notify]);
 
   const toggleAuthMethod = useCallback(
     (methodId: string) => {
@@ -1368,7 +1285,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     renameDevice,
     sendMockHandoff,
     toggleDeviceStatus,
-    toggleDeviceTrust,
     toggleDevicePermission,
     setAllDevicePermissions,
     verifyDevice,
@@ -1385,9 +1301,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     toggleUserDeviceAccess,
     revokeSession,
     revokeOtherSessions,
-    logLoginEvent,
     acknowledgeSecurityEvent,
-    simulateSuspiciousAlert,
     toggleAuthMethod,
     togglePermission,
     updatePreferences,

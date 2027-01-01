@@ -214,9 +214,6 @@ export interface AppPreferences {
   securityAlerts: boolean;
   offlineAlerts: boolean;
   saveLocalHistory: boolean;
-  autoReconnectMock: boolean;
-  preferredNetworkMode: 'Wi-Fi & Ethernet Mesh' | 'Wi-Fi Only' | 'Manual Approval';
-  heartbeatIntervalSec: number;
   pinAuthEnabled: boolean;
   pinLength: 4 | 6 | 8;
   passwordRequireUpper: boolean;
@@ -225,7 +222,6 @@ export interface AppPreferences {
   sessionTimeoutMin: number;
   autoLockOnIdle: boolean;
   suspiciousLoginAlerts: boolean;
-  shareMockTelemetry: boolean;
 }
 
 export type ToastKind = 'activity' | 'security' | 'offline' | 'system';

@@ -10,17 +10,13 @@ import {
   Copy,
   FileUp,
   KeyRound,
-  Laptop,
   Lock,
-  Monitor,
   Pencil,
   Power,
   Radio,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
-  Smartphone,
-  Tablet,
   Trash2,
   Wifi,
   WifiOff,
@@ -28,6 +24,7 @@ import {
 } from 'lucide-react';
 import { DEVICE_PERMISSION_DEFINITIONS } from '../../data/mockData';
 import type { ConnectionHistoryEvent, Device, DevicePermissionKey } from '../../types';
+import { getConnectionQuality, getDeviceIcon } from '../../utils/deviceDisplay';
 import { Badge } from '../common/Badge';
 import { BatteryLevel } from '../common/BatteryLevel';
 import { Button } from '../common/Button';
@@ -54,40 +51,6 @@ interface DeviceInspectorPanelProps {
   onRequestRevoke: (device: Device) => void;
   onRequestRemove: (device: Device) => void;
   onCopySuccess?: (label: string) => void;
-}
-
-function getDeviceIcon(formFactor: Device['formFactor']) {
-  switch (formFactor) {
-    case 'desktop':
-      return Monitor;
-    case 'laptop':
-      return Laptop;
-    case 'tablet':
-      return Tablet;
-    default:
-      return Smartphone;
-  }
-}
-
-function getConnectionQuality(device: Device): {
-  label: string;
-  bars: number;
-  textClass: string;
-  barClass: string;
-} {
-  if (device.status === 'offline' || device.latencyMs === null) {
-    return { label: 'Offline', bars: 0, textClass: 'text-rose-300', barClass: 'bg-rose-400' };
-  }
-  if (device.latencyMs <= 20) {
-    return { label: 'Excellent', bars: 4, textClass: 'text-emerald-300', barClass: 'bg-emerald-400' };
-  }
-  if (device.latencyMs <= 35) {
-    return { label: 'Good', bars: 3, textClass: 'text-blue-300', barClass: 'bg-blue-400' };
-  }
-  if (device.latencyMs <= 60) {
-    return { label: 'Fair', bars: 2, textClass: 'text-amber-300', barClass: 'bg-amber-400' };
-  }
-  return { label: 'Weak', bars: 1, textClass: 'text-rose-300', barClass: 'bg-rose-400' };
 }
 
 const HISTORY_EVENT_META: Record<
@@ -195,56 +158,23 @@ export function DeviceInspectorPanel({
       className="overflow-hidden border-emerald-200/20"
       aria-label={`Managing device ${device.name}`}
     >
-      {/* Quick Device Switcher Bar */}
-      <div className="flex flex-col gap-3 border-b border-[var(--border-subtle)] bg-[#040b09]/75 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="shrink-0 text-xs font-medium text-[var(--text-muted)]">
-            Active device:
-          </span>
-          <div className="hidden flex-wrap gap-1.5 sm:flex" role="group" aria-label="Switch active device">
-            {devices.map((item) => {
-              const active = item.id === device.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onSelectDevice(item.id)}
-                  className={`inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors ${
-                    active
-                      ? 'border-emerald-300/55 bg-emerald-500/15 text-emerald-100'
-                      : 'border-[var(--border-subtle)] bg-[#06120f]/80 text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-white'
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`size-1.5 rounded-full ${
-                      item.status === 'online'
-                        ? 'bg-emerald-400'
-                        : item.status === 'standby'
-                          ? 'bg-amber-400'
-                          : 'bg-slate-500'
-                    }`}
-                  />
-                  <span className="max-w-32 truncate">{item.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <label className="sr-only" htmlFor="inspector-device-select">
-          Switch selected device
+      {/* Compact Device Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[#040b09]/75 px-4 py-2.5 sm:px-5">
+        <label
+          htmlFor="inspector-device-select"
+          className="text-xs font-medium text-[var(--text-muted)]"
+        >
+          Switch device
         </label>
         <select
           id="inspector-device-select"
           value={device.id}
           onChange={(event) => onSelectDevice(event.target.value)}
-          className="synapse-input min-h-9 w-full sm:hidden"
+          className="synapse-input min-h-9 w-full max-w-xs"
         >
           {devices.map((item) => (
             <option key={item.id} value={item.id}>
-              {item.name} ({item.status})
+              {item.name} — {item.platform === 'windows' ? 'Windows' : 'Android'} ({item.status})
             </option>
           ))}
         </select>
@@ -471,21 +401,7 @@ export function DeviceInspectorPanel({
       <div role="tabpanel" aria-label={`${activeTab} details for ${device.name}`} className="p-4 sm:p-5">
         {activeTab === 'overview' && (
           <div className="space-y-5">
-            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[#040c0b]/85 p-3.5 text-xs">
-                <dt className="text-[var(--text-muted)]">Device Name</dt>
-                <dd className="mt-1 font-semibold text-slate-100">{device.name}</dd>
-              </div>
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[#040c0b]/85 p-3.5 text-xs">
-                <dt className="text-[var(--text-muted)]">Operating System</dt>
-                <dd className="mt-1 font-medium text-slate-100">{device.osVersion}</dd>
-              </div>
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[#040c0b]/85 p-3.5 text-xs">
-                <dt className="text-[var(--text-muted)]">Connection Status</dt>
-                <dd className="mt-1.5">
-                  <StatusIndicator status={device.status} />
-                </dd>
-              </div>
+            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div className="rounded-xl border border-[var(--border-subtle)] bg-[#040c0b]/85 p-3.5 text-xs">
                 <dt className="text-[var(--text-muted)]">Battery / Power</dt>
                 <dd className="mt-1.5">
@@ -510,7 +426,7 @@ export function DeviceInspectorPanel({
                   Agent {device.agentVersion}
                 </span>
               </div>
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[#040c0b]/85 p-3.5 text-xs sm:col-span-2">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[#040c0b]/85 p-3.5 text-xs sm:col-span-2 lg:col-span-3">
                 <dt className="text-[var(--text-muted)]">Mock Device Identifier</dt>
                 <dd className="mt-1 flex flex-wrap items-center justify-between gap-2">
                   <code className="font-mono text-sm font-medium text-emerald-200">
@@ -537,37 +453,6 @@ export function DeviceInspectorPanel({
                 </dd>
               </div>
             </dl>
-
-            {/* Available Permissions Summary */}
-            <div className="rounded-xl border border-[var(--border-subtle)] bg-[#071310]/82 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-100">Available Permissions</h3>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    {enabledPermissionsCount} of {DEVICE_PERMISSION_DEFINITIONS.length} mock
-                    permissions enabled on this device
-                  </p>
-                </div>
-                <Button variant="secondary" size="sm" onClick={() => setActiveTab('permissions')}>
-                  Manage Permissions
-                </Button>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {DEVICE_PERMISSION_DEFINITIONS.map((def) => {
-                  const allowed = device.devicePermissions[def.key];
-                  return (
-                    <Badge key={def.key} variant={allowed ? 'success' : 'neutral'}>
-                      {allowed ? (
-                        <CheckCircle2 className="size-3" aria-hidden="true" />
-                      ) : (
-                        <Ban className="size-3" aria-hidden="true" />
-                      )}
-                      <span>{def.label}</span>
-                    </Badge>
-                  );
-                })}
-              </div>
-            </div>
 
             {/* Simulated Handoff Quick Actions */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[#050e0c]/75 p-4">

@@ -1,23 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  AlertTriangle,
-  Monitor,
-  Plus,
-  Search,
-  ShieldCheck,
-  Smartphone,
-  Wifi,
-  WifiOff,
-  X,
-} from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
-import { InfoBanner } from '../components/common/InfoBanner';
 import { PageHeader } from '../components/common/PageHeader';
 import { SegmentedControl } from '../components/common/SegmentedControl';
-import { StatTile } from '../components/common/StatTile';
 import { DeviceCard } from '../components/dashboard/DeviceCard';
 import { DeviceInspectorPanel } from '../components/devices/DeviceInspectorPanel';
 import { PairDeviceDialog } from '../components/devices/PairDeviceDialog';
@@ -170,7 +158,7 @@ export function Devices() {
       <PageHeader
         eyebrow="Device Mesh"
         title="Connected Devices"
-        description="Register, monitor, authorise, and manage mock Windows laptops and Android smartphones from one unified console."
+        description="Manage mock Windows laptops and Android smartphones, run simulated pairing, edit permissions, and monitor connectivity."
         actions={
           <Button variant="primary" size="md" onClick={() => setPairOpen(true)}>
             <Plus className="size-4" aria-hidden="true" />
@@ -178,72 +166,6 @@ export function Devices() {
           </Button>
         }
       />
-
-      <InfoBanner tone="blue">
-        All device discovery, pairing codes, permissions, heartbeats, and verification states are
-        simulated locally with mock data. No real Windows or Android connections are established.
-      </InfoBanner>
-
-      {/* Summary Metrics */}
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <StatTile
-          label="Online"
-          value={counts.online}
-          meta={counts.standby > 0 ? `+${counts.standby} standby` : undefined}
-          icon={Wifi}
-          iconClassName="text-emerald-300"
-        />
-        <StatTile
-          label="Offline"
-          value={counts.offline}
-          icon={WifiOff}
-          iconClassName={counts.offline > 0 ? 'text-rose-300' : 'text-slate-400'}
-        />
-        <StatTile
-          label="Windows"
-          value={counts.windows}
-          icon={Monitor}
-          iconClassName="text-blue-300"
-        />
-        <StatTile
-          label="Android"
-          value={counts.android}
-          icon={Smartphone}
-          iconClassName="text-purple-300"
-        />
-        <StatTile
-          label="Authorised"
-          value={`${counts.authorised}/${counts.total}`}
-          icon={ShieldCheck}
-          iconClassName="text-emerald-300"
-        />
-      </dl>
-
-      {/* Global Offline Warning Banner */}
-      {counts.offline > 0 && (
-        <div
-          role="alert"
-          className="flex flex-col gap-3 rounded-xl border border-amber-400/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-100 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-300" aria-hidden="true" />
-            <p className="leading-relaxed">
-              <strong className="text-amber-200">
-                {counts.offline} {counts.offline === 1 ? 'device is' : 'devices are'} offline.
-              </strong>{' '}
-              Select an offline endpoint below to inspect its last heartbeat or simulate reconnection.
-            </p>
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setFilter('offline')}
-            className="shrink-0"
-          >
-            View Offline
-          </Button>
-        </div>
-      )}
 
       {/* Search & Filter Toolbar */}
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
@@ -283,13 +205,6 @@ export function Devices() {
           size="sm"
         />
       </div>
-
-      <p className="text-xs text-[var(--text-muted)]">
-        Showing{' '}
-        <span className="font-mono text-slate-200 tabular-nums">{filteredDevices.length}</span> of{' '}
-        <span className="font-mono text-slate-200 tabular-nums">{devices.length}</span> registered
-        devices
-      </p>
 
       {/* Registered Devices Grid */}
       {filteredDevices.length === 0 ? (

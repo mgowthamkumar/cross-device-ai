@@ -12,13 +12,6 @@ import { Button } from '../common/Button';
 import { Card } from '../common/Card';
 import { ToggleSwitch } from '../common/ToggleSwitch';
 
-const SPEED_PRESETS: readonly { value: number; label: string }[] = [
-  { value: 0.75, label: '0.75×' },
-  { value: 1.0, label: '1.0×' },
-  { value: 1.25, label: '1.25×' },
-  { value: 1.5, label: '1.5×' },
-];
-
 interface VoiceSettingsPanelProps {
   preferences: Pick<
     AppPreferences,
@@ -129,26 +122,6 @@ export function VoiceSettingsPanel({
           onChange={(event) => onUpdate({ speechSpeed: Number(event.target.value) })}
           className="synapse-range"
         />
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Speech speed presets">
-          {SPEED_PRESETS.map((preset) => {
-            const active = Math.abs(preferences.speechSpeed - preset.value) < 0.01;
-            return (
-              <button
-                key={preset.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onUpdate({ speechSpeed: preset.value })}
-                className={`min-h-7 flex-1 rounded-lg border px-2 py-1 font-mono text-[11px] transition-colors tabular-nums ${
-                  active
-                    ? 'border-emerald-300/50 bg-emerald-500/15 text-emerald-200'
-                    : 'border-[var(--border-subtle)] bg-[#050e0c]/85 text-[var(--text-muted)] hover:border-[var(--border-default)] hover:text-white'
-                }`}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
-        </div>
       </div>
 
       {/* Voice Response Enable / Disable */}

@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, Mic, Sparkles } from 'lucide-react';
+import { Menu, Mic } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { NotificationCenter } from '../common/NotificationCenter';
 import { NAV_ITEMS } from './Sidebar';
@@ -18,6 +18,7 @@ export function TopBar({ menuOpen, onOpenMenu }: TopBarProps) {
     NAV_ITEMS[0];
 
   const onlineCount = devices.filter((d) => d.status === 'online').length;
+  const onVoicePage = pathname.startsWith('/voice');
 
   const statusText =
     assistantMode === 'online'
@@ -60,21 +61,16 @@ export function TopBar({ menuOpen, onOpenMenu }: TopBarProps) {
         <span
           className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium whitespace-nowrap sm:inline-flex ${statusColor}`}
         >
-          <span className="relative flex size-2 shrink-0" aria-hidden="true">
-            {assistantMode === 'online' && (
-              <span className="animate-status-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-            )}
-            <span
-              className={`relative inline-flex size-2 rounded-full ${
-                assistantMode === 'online'
-                  ? 'bg-emerald-400'
-                  : assistantMode === 'standby'
-                    ? 'bg-amber-400'
-                    : 'bg-purple-400'
-              }`}
-            />
-          </span>
-          <Sparkles className="size-3.5" aria-hidden="true" />
+          <span
+            aria-hidden="true"
+            className={`size-2 shrink-0 rounded-full ${
+              assistantMode === 'online'
+                ? 'bg-emerald-400'
+                : assistantMode === 'standby'
+                  ? 'bg-amber-400'
+                  : 'bg-purple-400'
+            }`}
+          />
           <span>{statusText}</span>
           <span className="text-slate-400" aria-hidden="true">
             ·
@@ -84,13 +80,15 @@ export function TopBar({ menuOpen, onOpenMenu }: TopBarProps) {
 
         <NotificationCenter />
 
-        <Link
-          to="/voice"
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-xs font-medium btn-accent-gradient sm:text-sm"
-        >
-          <Mic className="size-4 shrink-0" aria-hidden="true" />
-          <span className="hidden sm:inline">Voice</span>
-        </Link>
+        {!onVoicePage && (
+          <Link
+            to="/voice"
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-xs font-medium btn-accent-gradient sm:text-sm"
+          >
+            <Mic className="size-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">Voice</span>
+          </Link>
+        )}
       </div>
     </header>
   );

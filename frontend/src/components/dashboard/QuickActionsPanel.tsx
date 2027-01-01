@@ -1,13 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  Activity,
-  ArrowUpRight,
-  Check,
-  ClipboardCopy,
-  Lock,
-  Moon,
-  Volume2,
-} from 'lucide-react';
+import { Activity, Check, ClipboardCopy, Lock, Moon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { ToastKind } from '../../types';
 import { Card } from '../common/Card';
@@ -30,24 +22,6 @@ const ACTIONS: QuickActionDef[] = [
     icon: ClipboardCopy,
     accent: 'text-blue-300 bg-blue-500/12 border-blue-400/30',
     category: 'clipboard',
-    toastKind: 'activity',
-  },
-  {
-    id: 'broadcast-voice',
-    label: 'Broadcast Cue',
-    subtitle: 'Ping all speakers',
-    icon: Volume2,
-    accent: 'text-purple-300 bg-purple-500/12 border-purple-400/30',
-    category: 'voice',
-    toastKind: 'activity',
-  },
-  {
-    id: 'transfer-tab',
-    label: 'Handoff Tab',
-    subtitle: 'Stage link to Android',
-    icon: ArrowUpRight,
-    accent: 'text-cyan-300 bg-cyan-500/12 border-cyan-400/30',
-    category: 'device',
     toastKind: 'activity',
   },
   {
