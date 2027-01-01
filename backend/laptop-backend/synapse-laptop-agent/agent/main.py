@@ -22,13 +22,20 @@ from agent.config import AgentConfig, ConfigError, REDACTED, load_config
 logger = logging.getLogger("synapse.laptop_agent")
 
 _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    # Authorization headers / Bearer tokens
-    (re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]+"), rf"\1 {REDACTED}"),
-    # Key/value secret assignments such as token=..., password: ..., api_key=...
+    # Authorization headers: Bearer / Basic tokens
+    (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]+"), rf"\1 {REDACTED}"),
+    # JSON / quoted key-value pairs, e.g. {"password": "my secret"} or 'api_key': 'k1'
+    (
+        re.compile(
+            r"""(?i)(["']?\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|token|secret|password|authorization)\b["']?\s*[:=]\s*)(["'])((?:\\.|(?!\2).)*)\2"""
+        ),
+        rf"\1\2{REDACTED}\2",
+    ),
+    # Unquoted key/value assignments, e.g. token=abc&next=1 or password: secret
     (
         re.compile(
             r"(?i)\b(api[_-]?key|access[_-]?token|auth[_-]?token|token|secret|password|authorization)"
-            r"(\s*[=:]\s*)([^\s,;'\"]+)"
+            r"(\s*[=:]\s*)([^\s,;&'\"}\]]+)"
         ),
         rf"\1\2{REDACTED}",
     ),
@@ -66,6 +73,23 @@ class SecretRedactingFilter(logging.Filter):
         return True
 
 
+class SecretRedactingFormatter(logging.Formatter):
+    """Formatter that also redacts secrets appearing inside exception tracebacks."""
+
+    def __init__(
+        self,
+        fmt: str,
+        datefmt: str,
+        extra_secrets: tuple[str, ...] = (),
+    ) -> None:
+        super().__init__(fmt=fmt, datefmt=datefmt)
+        self._extra_secrets = tuple(s for s in extra_secrets if s and len(s) >= 4)
+
+    def format(self, record: logging.LogRecord) -> str:
+        rendered = super().format(record)
+        return redact_sensitive_text(rendered, self._extra_secrets)
+
+
 def _clear_root_handlers(root_logger: logging.Logger) -> None:
     for handler in list(root_logger.handlers):
         root_logger.removeHandler(handler)
@@ -78,11 +102,12 @@ def configure_logging(config: AgentConfig) -> bool:
     Returns ``True`` when file logging is active, or ``False`` if the log
     directory/file could not be opened and logging fell back safely to console.
     """
-    formatter = logging.Formatter(
+    extra_secrets = (config.agent_secret,) if config.agent_secret else ()
+    formatter = SecretRedactingFormatter(
         fmt="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
+        extra_secrets=extra_secrets,
     )
-    extra_secrets = (config.agent_secret,) if config.agent_secret else ()
     secret_filter = SecretRedactingFilter(extra_secrets=extra_secrets)
 
     root_logger = logging.getLogger()
@@ -142,43 +167,49 @@ def main(*, load_env_file: bool = True, env_file: Path | None = None) -> int:
         sys.stderr.write(f"[synapse-laptop-agent] Configuration error:\n{exc}\n")
         return 2
 
-    file_logging_enabled = configure_logging(config)
-    safe = config.to_safe_dict()
+    try:
+        file_logging_enabled = configure_logging(config)
+        safe = config.to_safe_dict()
 
-    logger.info(
-        "Starting %s v%s (Phase %s) | env=%s | log_level=%s | python=%s | os=%s",
-        safe["agent_name"],
-        __version__,
-        __phase__,
-        safe["environment"],
-        safe["log_level"],
-        platform.python_version(),
-        platform.platform(),
-    )
-    logger.info(
-        "Validated config | device_id=%s | http=%s | ws=%s | heartbeat=%ss | timeout=%ss | "
-        "secret_set=%s | env_file=%s",
-        safe["device_id"],
-        safe["integration_http_url"],
-        safe["integration_ws_url"],
-        safe["heartbeat_interval_sec"],
-        safe["request_timeout_sec"],
-        safe["agent_secret"] is not None,
-        "loaded" if safe["env_file_loaded"] else "not-found/defaults",
-    )
-    logger.debug(
-        "Logging config | file_enabled=%s | path=%s | max_bytes=%s | backups=%s",
-        file_logging_enabled,
-        safe["log_file_path"],
-        safe["log_max_bytes"],
-        safe["log_backup_count"],
-    )
-    logger.info(
-        "Phase %s active: cloud networking, authentication, remote execution, "
-        "UI automation, and Windows service installation are not enabled yet.",
-        __phase__,
-    )
-    return 0
+        logger.info(
+            "Starting %s v%s (Phase %s) | env=%s | log_level=%s | python=%s | os=%s",
+            safe["agent_name"],
+            __version__,
+            __phase__,
+            safe["environment"],
+            safe["log_level"],
+            platform.python_version(),
+            platform.platform(),
+        )
+        logger.info(
+            "Validated config | device_id=%s | http=%s | ws=%s | heartbeat=%ss | timeout=%ss | "
+            "secret_set=%s | env_file=%s",
+            safe["device_id"],
+            safe["integration_http_url"],
+            safe["integration_ws_url"],
+            safe["heartbeat_interval_sec"],
+            safe["request_timeout_sec"],
+            safe["agent_secret"] is not None,
+            "loaded" if safe["env_file_loaded"] else "not-found/defaults",
+        )
+        logger.debug(
+            "Logging config | file_enabled=%s | path=%s | max_bytes=%s | backups=%s",
+            file_logging_enabled,
+            safe["log_file_path"],
+            safe["log_max_bytes"],
+            safe["log_backup_count"],
+        )
+        logger.info(
+            "Phase %s active: cloud networking, authentication, remote execution, "
+            "UI automation, and Windows service installation are not enabled yet.",
+            __phase__,
+        )
+        return 0
+    except Exception as exc:
+        extra = (config.agent_secret,) if config.agent_secret else ()
+        safe_err = redact_sensitive_text(f"{type(exc).__name__}: {exc}", extra)
+        sys.stderr.write(f"[synapse-laptop-agent] Startup failure: {safe_err}\n")
+        return 1
 
 
 if __name__ == "__main__":

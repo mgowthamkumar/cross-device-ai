@@ -21,6 +21,27 @@ VALID_ENVIRONMENTS = frozenset({"development", "production"})
 VALID_LOG_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
 IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 INVALID_FILENAME_CHARS = set('<>:"/\\|?*')
+WINDOWS_RESERVED_STEMS = frozenset(
+    {
+        "CON",
+        "PRN",
+        "AUX",
+        "NUL",
+        *(f"COM{i}" for i in range(1, 10)),
+        *(f"LPT{i}" for i in range(1, 10)),
+    }
+)
+DISALLOWED_PROD_SECRETS = frozenset(
+    {
+        "changeme",
+        "change-me",
+        "placeholder",
+        "dev-secret",
+        "example-secret",
+        "your-secret-here",
+        "secret123",
+    }
+)
 
 PLACEHOLDER_DEVICE_ID = "win-laptop-placeholder"
 DEFAULT_LOG_FILENAME = "synapse-laptop-agent.log"
@@ -190,6 +211,13 @@ def _validate_url(
         errors.append(f"{name} must include a valid hostname.")
     if parsed.username is not None or parsed.password is not None:
         errors.append(f"{name} must not embed credentials in the URL.")
+    try:
+        port = parsed.port
+    except ValueError:
+        errors.append(f"{name} must specify a valid numeric port (1-65535).")
+    else:
+        if port is not None and not (1 <= port <= 65535):
+            errors.append(f"{name} port must be between 1 and 65535.")
     return url
 
 
@@ -198,6 +226,7 @@ def _validate_log_filename(filename: str, errors: list[str]) -> str:
         not filename
         or filename in {".", ".."}
         or ".." in filename
+        or filename.endswith((" ", "."))
         or any(ch in INVALID_FILENAME_CHARS for ch in filename)
         or Path(filename).is_absolute()
     ):
@@ -207,6 +236,12 @@ def _validate_log_filename(filename: str, errors: list[str]) -> str:
         return DEFAULT_LOG_FILENAME
     if not filename.lower().endswith(".log"):
         errors.append("SYNAPSE_LOG_FILENAME must end with '.log'.")
+        return DEFAULT_LOG_FILENAME
+    stem = Path(filename).stem.upper()
+    if stem in WINDOWS_RESERVED_STEMS:
+        errors.append(
+            "SYNAPSE_LOG_FILENAME must not use a reserved Windows device name."
+        )
         return DEFAULT_LOG_FILENAME
     return filename
 
@@ -347,6 +382,10 @@ def load_config(
             errors.append("SYNAPSE_AGENT_SECRET must not be whitespace-only.")
         elif len(stripped_secret) < 8:
             errors.append("SYNAPSE_AGENT_SECRET must be at least 8 characters when set.")
+        elif is_production and stripped_secret.lower() in DISALLOWED_PROD_SECRETS:
+            errors.append(
+                "SYNAPSE_AGENT_SECRET must not use a placeholder value in production."
+            )
         else:
             agent_secret = stripped_secret
 

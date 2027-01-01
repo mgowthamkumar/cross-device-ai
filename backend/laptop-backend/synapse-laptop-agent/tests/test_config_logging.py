@@ -239,3 +239,92 @@ def test_main_returns_code_2_on_invalid_config(
     assert "Configuration error" in captured.err
     assert "SYNAPSE_ENV" in captured.err
     assert "bad" not in captured.err
+
+
+def test_secret_redaction_handles_json_basic_quotes_and_query_params() -> None:
+    raw = (
+        '{"password": "my multi word pass", \'api_key\': \'k-json-77\'} '
+        'Authorization: Basic dXNlcjpwYXNz '
+        'url=https://api.example/ws?token=qtok99&room=alpha'
+    )
+    sanitized = redact_sensitive_text(raw)
+    for leaked in ("my multi word pass", "k-json-77", "dXNlcjpwYXNz", "qtok99"):
+        assert leaked not in sanitized
+    assert "room=alpha" in sanitized
+    assert REDACTED in sanitized
+
+
+def test_traceback_redacts_secrets_in_file_log(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    secret_val = "TracebackSecret_XYZ789"
+    monkeypatch.setenv("SYNAPSE_AGENT_SECRET", secret_val)
+    monkeypatch.setenv("SYNAPSE_LOG_DIR", str(tmp_path))
+    monkeypatch.setenv("SYNAPSE_LOG_FILENAME", "exc.log")
+    monkeypatch.setenv("SYNAPSE_LOG_TO_CONSOLE", "false")
+
+    config = load_config(load_env_file=False)
+    assert configure_logging(config) is True
+
+    try:
+        raise RuntimeError(f"boom with token={secret_val}")
+    except RuntimeError:
+        logging.getLogger("synapse.test").exception("Unhandled test error")
+
+    content = (tmp_path / "exc.log").read_text(encoding="utf-8")
+    assert secret_val not in content
+    assert REDACTED in content
+
+
+@pytest.mark.parametrize("bad_url", ["https://api.example:99999", "https://api.example:abc"])
+def test_rejects_invalid_url_ports(
+    monkeypatch: pytest.MonkeyPatch, bad_url: str
+) -> None:
+    monkeypatch.setenv("SYNAPSE_INTEGRATION_HTTP_URL", bad_url)
+    with pytest.raises(ConfigError, match="port"):
+        load_config(load_env_file=False)
+
+
+@pytest.mark.parametrize("bad_name", ["CON.log", "NUL.log", "COM1.log", "trailing.log."])
+def test_rejects_windows_reserved_log_filenames(
+    monkeypatch: pytest.MonkeyPatch, bad_name: str
+) -> None:
+    monkeypatch.setenv("SYNAPSE_LOG_FILENAME", bad_name)
+    with pytest.raises(ConfigError, match="SYNAPSE_LOG_FILENAME"):
+        load_config(load_env_file=False)
+
+
+@pytest.mark.parametrize("placeholder", ["changeme", "your-secret-here", "dev-secret"])
+def test_production_rejects_placeholder_secret_without_leaking(
+    monkeypatch: pytest.MonkeyPatch, placeholder: str
+) -> None:
+    monkeypatch.setenv("SYNAPSE_ENV", "production")
+    monkeypatch.setenv("SYNAPSE_DEVICE_ID", "win-laptop-prod-09")
+    monkeypatch.setenv("SYNAPSE_INTEGRATION_HTTP_URL", "https://api.synapse.example")
+    monkeypatch.setenv("SYNAPSE_INTEGRATION_WS_URL", "wss://api.synapse.example/ws")
+    monkeypatch.setenv("SYNAPSE_AGENT_SECRET", placeholder)
+
+    with pytest.raises(ConfigError) as exc_info:
+        load_config(load_env_file=False)
+
+    assert "placeholder" in str(exc_info.value)
+    assert placeholder not in str(exc_info.value)
+
+
+def test_main_redacts_unexpected_startup_exception(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    secret_val = "StartupBoomSecret_321"
+    monkeypatch.setenv("SYNAPSE_AGENT_SECRET", secret_val)
+
+    def _boom(_cfg: object) -> bool:
+        raise RuntimeError(f"failed with {secret_val}")
+
+    monkeypatch.setattr("agent.main.configure_logging", _boom)
+    exit_code = main(load_env_file=False)
+    captured = capsys.readouterr()
+
+    assert exit_code == 1
+    assert "Startup failure" in captured.err
+    assert secret_val not in captured.err
+    assert REDACTED in captured.err

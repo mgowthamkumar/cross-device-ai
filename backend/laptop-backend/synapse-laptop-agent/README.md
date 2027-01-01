@@ -40,19 +40,19 @@ synapse-laptop-agent/
 - Loads optional `.env` files safely (`override=False`), so process environment variables always take precedence and missing `.env` files fall back cleanly to defaults.
 - Raises a single `ConfigError` (subclass of `ValueError`) listing all validation issues:
   - `SYNAPSE_AGENT_NAME` / `SYNAPSE_DEVICE_ID`: safe identifier format (`[A-Za-z0-9][A-Za-z0-9._-]*`). Production forbids the placeholder `win-laptop-placeholder`.
-  - `SYNAPSE_INTEGRATION_HTTP_URL` / `SYNAPSE_INTEGRATION_WS_URL`: valid URL with hostname and no embedded credentials. Production requires **`https://`** and **`wss://`** to be explicitly configured.
+  - `SYNAPSE_INTEGRATION_HTTP_URL` / `SYNAPSE_INTEGRATION_WS_URL`: valid URL with hostname, valid numeric port (`1..65535`), and no embedded credentials. Production requires **`https://`** and **`wss://`** to be explicitly configured.
   - `SYNAPSE_HEARTBEAT_INTERVAL_SEC`: integer `5..3600` (default `30`).
   - `SYNAPSE_REQUEST_TIMEOUT_SEC`: finite float `1.0..120.0` (default `10.0`).
   - `SYNAPSE_LOG_LEVEL`: `DEBUG | INFO | WARNING | ERROR | CRITICAL` (`DEBUG` is rejected in `production`).
-  - `SYNAPSE_LOG_FILENAME`: plain `.log` filename only (blocks path separators, traversal `..`, and invalid Windows characters).
+  - `SYNAPSE_LOG_FILENAME`: plain `.log` filename only (blocks path separators, traversal `..`, trailing dots, invalid Windows characters, and reserved Windows device names such as `CON.log` / `NUL.log` / `COM1.log`).
   - `SYNAPSE_LOG_MAX_BYTES` (`1024..52428800`, default `5 MiB`), `SYNAPSE_LOG_BACKUP_COUNT` (`1..20`, default `5`), `SYNAPSE_LOG_TO_CONSOLE` (boolean).
-  - `SYNAPSE_AGENT_SECRET` *(reserved, unused in L1.3)*: validated to `>= 8` non-whitespace chars if set, excluded from `repr(config)`, and masked as `***REDACTED***` in `to_safe_dict()`. Never echoed in validation errors.
+  - `SYNAPSE_AGENT_SECRET` *(reserved, unused in L1.3)*: validated to `>= 8` non-whitespace chars if set (rejects common placeholder values in `production`), excluded from `repr(config)`, and masked as `***REDACTED***` in `to_safe_dict()`. Never echoed in validation errors.
 
 ### Logging & Secret Protection (`agent/main.py`)
-- Added `SecretRedactingFilter` + `redact_sensitive_text()` on every log handler to mask exact configured secrets, `Bearer` tokens, `api_key`/`token`/`secret`/`password`/`authorization` assignments, and embedded URL credentials.
+- Added `SecretRedactingFilter`, `SecretRedactingFormatter`, and `redact_sensitive_text()` on every log handler to mask exact configured secrets, `Bearer` / `Basic` headers, JSON/quoted and unquoted key-value secrets (`api_key`, `token`, `secret`, `password`, `authorization`), embedded URL credentials, and secrets inside exception tracebacks.
 - Switched file logging to `RotatingFileHandler` with configurable `maxBytes` and `backupCount` (UTF-8).
 - Safe fallback to console/stderr logging with a warning if the log directory or file cannot be opened (`OSError`).
-- Graceful CLI error handling: invalid configuration writes a concise error message to `stderr` (without secrets or tracebacks) and exits with code `2`.
+- Graceful CLI error handling: invalid configuration writes a concise error message to `stderr` (without secrets or tracebacks) and exits with code `2`; unexpected startup errors are redacted and exit with code `1`.
 
 ## Technology Preparation (Python 3.12+)
 
