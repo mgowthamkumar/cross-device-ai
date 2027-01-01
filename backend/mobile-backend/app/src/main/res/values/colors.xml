@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="synapse_canvas">#030605</color>
+    <color name="synapse_surface">#060D0C</color>
+    <color name="synapse_surface_raised">#0B1614</color>
+    <color name="synapse_text_primary">#F2F7F4</color>
+    <color name="synapse_text_secondary">#C0D1C8</color>
+    <color name="synapse_text_muted">#9EB3A8</color>
+    <color name="synapse_accent_emerald">#34D399</color>
+    <color name="synapse_accent_blue">#60A5FA</color>
+    <color name="synapse_border">#2E4A3E</color>
+</resources>

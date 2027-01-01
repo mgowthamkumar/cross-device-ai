@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="foundation_title">Synapse AI Mobile Backend</string>
+    <string name="foundation_subtitle">Phase M1.1 — Foundation Ready</string>
+    <string name="foundation_notice">Networking, authentication, device pairing, WebSocket relay, and voice pipelines are intentionally unconfigured in Phase M1.1.</string>
+</resources>

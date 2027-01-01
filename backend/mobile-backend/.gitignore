@@ -1,0 +1,29 @@
+# Local SDK / build overrides (never commit)
+local.properties
+*.keystore
+*.jks
+
+# Gradle & build outputs
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Optional secret/env override files
+secrets.properties
+*.env
