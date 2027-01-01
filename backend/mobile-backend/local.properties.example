@@ -1,0 +1,8 @@
+# Copy this file to local.properties and adjust paths for your machine.
+# Never commit local.properties or real secrets/API keys.
+
+sdk.dir=D\:\\Android
+
+# Optional non-secret local override for development API base URL
+# SYNAPSE_DEV_API_BASE_URL=http\://10.0.2.2\:8080/api/v1/
+# SYNAPSE_DEV_WS_BASE_URL=ws\://10.0.2.2\:8080/ws

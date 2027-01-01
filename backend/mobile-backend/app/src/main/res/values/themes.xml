@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SynapseMobile" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:colorBackground">@color/synapse_canvas</item>
+        <item name="colorSurface">@color/synapse_surface</item>
+        <item name="colorPrimary">@color/synapse_accent_emerald</item>
+        <item name="colorSecondary">@color/synapse_accent_blue</item>
+        <item name="android:statusBarColor">@color/synapse_canvas</item>
+        <item name="android:navigationBarColor">@color/synapse_canvas</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
