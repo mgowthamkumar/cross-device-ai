@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Monitor, Plus, Search, Smartphone, Wifi, WifiOff } from 'lucide-react';
+import { Monitor, Plus, Search, Smartphone, Wifi, WifiOff, X } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { PageHeader } from '../components/common/PageHeader';
+import { SegmentedControl } from '../components/common/SegmentedControl';
+import { StatTile } from '../components/common/StatTile';
 import { DeviceCard } from '../components/dashboard/DeviceCard';
 import { DeviceDetailDialog } from '../components/devices/DeviceDetailDrawer';
 import { PairDeviceDialog } from '../components/devices/PairDeviceDialog';
@@ -13,19 +15,12 @@ import type { Device } from '../types';
 
 type FilterTab = 'all' | 'online' | 'offline' | 'windows' | 'android';
 
-const filterTabs: { id: FilterTab; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'online', label: 'Online' },
-  { id: 'offline', label: 'Offline' },
-  { id: 'windows', label: 'Windows' },
-  { id: 'android', label: 'Android' },
-];
-
 export function Devices() {
   useDocumentTitle('Connected Devices');
   const {
     devices,
     pingDevice,
+    sendMockHandoff,
     toggleDeviceStatus,
     toggleDeviceTrust,
     pairMockDevice,
@@ -51,6 +46,17 @@ export function Devices() {
     const android = devices.filter((d) => d.platform === 'android').length;
     return { total: devices.length, online, standby, offline, windows, android };
   }, [devices]);
+
+  const filterTabs = useMemo(
+    () => [
+      { id: 'all' as FilterTab, label: 'All', count: counts.total },
+      { id: 'online' as FilterTab, label: 'Online', count: counts.online + counts.standby },
+      { id: 'offline' as FilterTab, label: 'Offline', count: counts.offline },
+      { id: 'windows' as FilterTab, label: 'Windows', count: counts.windows },
+      { id: 'android' as FilterTab, label: 'Android', count: counts.android },
+    ],
+    [counts],
+  );
 
   const filteredDevices = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -79,7 +85,7 @@ export function Devices() {
       <PageHeader
         eyebrow="Device Mesh"
         title="Connected Devices"
-        description="View mock Windows desktops, laptops, Android phones, and tablets with live simulated status toggling."
+        description="View mock Windows desktops, laptops, Android phones, and tablets with live simulated pairing and disconnect controls."
         actions={
           <Button variant="primary" size="md" onClick={() => setPairOpen(true)}>
             <Plus className="size-4" aria-hidden="true" />
@@ -90,48 +96,31 @@ export function Devices() {
 
       {/* Summary Metrics */}
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card padding="sm">
-          <dt className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            <Wifi className="size-3.5 text-emerald-300" aria-hidden="true" />
-            <span>Online</span>
-          </dt>
-          <dd className="mt-1 font-mono text-2xl font-semibold text-slate-50 tabular-nums">
-            {counts.online}
-            <span className="ml-1.5 text-xs font-sans font-normal text-amber-300">
-              +{counts.standby} standby
-            </span>
-          </dd>
-        </Card>
-
-        <Card padding="sm">
-          <dt className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            <WifiOff className="size-3.5 text-slate-400" aria-hidden="true" />
-            <span>Offline</span>
-          </dt>
-          <dd className="mt-1 font-mono text-2xl font-semibold text-slate-50 tabular-nums">
-            {counts.offline}
-          </dd>
-        </Card>
-
-        <Card padding="sm">
-          <dt className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            <Monitor className="size-3.5 text-blue-300" aria-hidden="true" />
-            <span>Windows</span>
-          </dt>
-          <dd className="mt-1 font-mono text-2xl font-semibold text-slate-50 tabular-nums">
-            {counts.windows}
-          </dd>
-        </Card>
-
-        <Card padding="sm">
-          <dt className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            <Smartphone className="size-3.5 text-purple-300" aria-hidden="true" />
-            <span>Android</span>
-          </dt>
-          <dd className="mt-1 font-mono text-2xl font-semibold text-slate-50 tabular-nums">
-            {counts.android}
-          </dd>
-        </Card>
+        <StatTile
+          label="Online"
+          value={counts.online}
+          meta={counts.standby > 0 ? `+${counts.standby} standby` : undefined}
+          icon={Wifi}
+          iconClassName="text-emerald-300"
+        />
+        <StatTile
+          label="Offline"
+          value={counts.offline}
+          icon={WifiOff}
+          iconClassName="text-slate-400"
+        />
+        <StatTile
+          label="Windows"
+          value={counts.windows}
+          icon={Monitor}
+          iconClassName="text-blue-300"
+        />
+        <StatTile
+          label="Android"
+          value={counts.android}
+          icon={Smartphone}
+          iconClassName="text-purple-300"
+        />
       </dl>
 
       {/* Search & Filter Toolbar */}
@@ -150,35 +139,32 @@ export function Devices() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search name, model, or OS…"
-            className="min-h-10 w-full rounded-xl border border-[var(--border-default)] bg-[#071310]/86 pr-3.5 pl-10 text-sm text-slate-100 placeholder:text-[var(--text-muted)]"
+            className="synapse-input pr-9 pl-10"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Clear device search"
+              className="absolute top-1/2 right-2 inline-flex min-h-7 min-w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:bg-[#102620] hover:text-white"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
-        <div
-          role="group"
-          aria-label="Filter devices"
-          className="flex flex-wrap gap-1 rounded-xl border border-[var(--border-subtle)] bg-[#040c0b]/84 p-1"
-        >
-          {filterTabs.map((tab) => {
-            const active = filter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setFilter(tab.id)}
-                className={`min-h-8 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                  active
-                    ? 'bg-gradient-to-r from-blue-600/90 to-purple-600/90 text-white'
-                    : 'text-[var(--text-secondary)] hover:bg-slate-800/70 hover:text-white'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          ariaLabel="Filter devices"
+          options={filterTabs}
+          value={filter}
+          onChange={setFilter}
+        />
       </div>
+
+      <p className="text-xs text-[var(--text-muted)]">
+        Showing <span className="font-mono text-slate-200 tabular-nums">{filteredDevices.length}</span>{' '}
+        of <span className="font-mono text-slate-200 tabular-nums">{devices.length}</span> devices
+      </p>
 
       {/* Devices Grid */}
       {filteredDevices.length === 0 ? (
@@ -227,6 +213,7 @@ export function Devices() {
         device={inspectedDevice}
         onClose={() => setInspectedId(null)}
         onPing={pingDevice}
+        onHandoff={sendMockHandoff}
         onToggleTrust={toggleDeviceTrust}
         onToggleStatus={toggleDeviceStatus}
         onRequestRemove={(device) => setRemoveTarget(device)}

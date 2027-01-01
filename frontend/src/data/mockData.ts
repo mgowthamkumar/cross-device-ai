@@ -349,6 +349,7 @@ export const INITIAL_PREFERENCES: AppPreferences = {
   defaultDeviceId: 'dev-win-atlas',
   language: 'English (US)',
   launchOnStartup: true,
+  minimizeToTray: true,
   accentTheme: 'blue-purple',
   compactDensity: false,
   reducedEffects: false,

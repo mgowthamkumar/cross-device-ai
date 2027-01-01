@@ -5,8 +5,10 @@ import type { AssistantMode } from '../../types';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { Card } from '../common/Card';
+import { SegmentedControl } from '../common/SegmentedControl';
+import { StatTile } from '../common/StatTile';
 
-const modes: { id: AssistantMode; label: string }[] = [
+const modes: readonly { id: AssistantMode; label: string }[] = [
   { id: 'online', label: 'Online' },
   { id: 'standby', label: 'Standby' },
   { id: 'dnd', label: 'Focus / DND' },
@@ -56,9 +58,19 @@ export function AssistantStatusHero() {
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center min-w-0">
           {/* Core Status Ring */}
           <div className="relative flex size-22 shrink-0 items-center justify-center rounded-full border border-blue-400/35 bg-gradient-to-br from-blue-500/18 to-purple-500/20">
+            {assistantMode === 'online' && (
+              <div
+                aria-hidden="true"
+                className="animate-core-breathe absolute -inset-1.5 rounded-full border border-emerald-300/35"
+              />
+            )}
             <div
               aria-hidden="true"
-              className="absolute inset-2 rounded-full border border-purple-300/30 border-dashed"
+              className={`absolute inset-2 rounded-full border border-dashed ${
+                assistantMode === 'online'
+                  ? 'border-emerald-300/40 orb-spinner-active'
+                  : 'border-purple-300/30'
+              }`}
             />
             <div className="flex size-13 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-purple-600 shadow-lg shadow-blue-950/60">
               <Cpu className="size-6 text-white" aria-hidden="true" />
@@ -67,8 +79,29 @@ export function AssistantStatusHero() {
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={assistantMode === 'online' ? 'success' : assistantMode === 'standby' ? 'warning' : 'purple'}>
-                <Radio className="size-3" aria-hidden="true" />
+              <Badge
+                variant={
+                  assistantMode === 'online'
+                    ? 'success'
+                    : assistantMode === 'standby'
+                      ? 'warning'
+                      : 'purple'
+                }
+              >
+                <span className="relative flex size-2 shrink-0" aria-hidden="true">
+                  {assistantMode === 'online' && (
+                    <span className="animate-status-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  )}
+                  <span
+                    className={`relative inline-flex size-2 rounded-full ${
+                      assistantMode === 'online'
+                        ? 'bg-emerald-400'
+                        : assistantMode === 'standby'
+                          ? 'bg-amber-400'
+                          : 'bg-purple-400'
+                    }`}
+                  />
+                </span>
                 <span>
                   {assistantMode === 'online'
                     ? 'Active'
@@ -90,30 +123,12 @@ export function AssistantStatusHero() {
         </div>
 
         <div className="flex flex-col gap-3 sm:items-start xl:items-end shrink-0">
-          <div
-            role="group"
-            aria-label="Assistant mode"
-            className="inline-flex flex-wrap rounded-xl border border-[var(--border-default)] bg-[#040c0b]/85 p-1 gap-1"
-          >
-            {modes.map((mode) => {
-              const active = assistantMode === mode.id;
-              return (
-                <button
-                  key={mode.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setAssistantMode(mode.id)}
-                  className={`min-h-8 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                    active
-                      ? 'bg-gradient-to-r from-blue-600 to-purple-600 text-white'
-                      : 'text-[var(--text-secondary)] hover:bg-slate-800/80 hover:text-white'
-                  }`}
-                >
-                  {mode.label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedControl
+            ariaLabel="Assistant mode"
+            options={modes}
+            value={assistantMode}
+            onChange={setAssistantMode}
+          />
 
           <div className="flex flex-wrap gap-2.5">
             <Link
@@ -134,43 +149,35 @@ export function AssistantStatusHero() {
 
       {/* Telemetry Strip */}
       <dl className="relative mt-6 grid grid-cols-2 gap-3 border-t border-[var(--border-subtle)] pt-5 sm:grid-cols-4">
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[#040c0b]/78 px-3.5 py-2.5">
-          <dt className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            <Radio className="size-3.5 text-emerald-300" aria-hidden="true" />
-            <span>Devices Reachable</span>
-          </dt>
-          <dd className="mt-1 font-mono text-lg font-semibold text-slate-50 tabular-nums">
-            {onlineDevices.length + standbyDevices.length}{' '}
-            <span className="text-xs font-normal text-[var(--text-muted)]">of {devices.length}</span>
-          </dd>
-        </div>
-
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[#040c0b]/78 px-3.5 py-2.5">
-          <dt className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            <Activity className="size-3.5 text-blue-300" aria-hidden="true" />
-            <span>Avg Mesh Latency</span>
-          </dt>
-          <dd className="mt-1 font-mono text-lg font-semibold text-slate-50 tabular-nums">
-            {avgLatency > 0 ? `${avgLatency} ms` : '—'}
-          </dd>
-        </div>
-
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[#040c0b]/78 px-3.5 py-2.5">
-          <dt className="text-xs text-[var(--text-muted)]">Platform Mix</dt>
-          <dd className="mt-1 font-mono text-lg font-semibold text-slate-50 tabular-nums">
-            {windowsCount} <span className="text-xs font-sans font-normal text-[var(--text-muted)]">Win</span>
-            <span className="mx-1.5 text-slate-600">·</span>
-            {androidCount} <span className="text-xs font-sans font-normal text-[var(--text-muted)]">And</span>
-          </dd>
-        </div>
-
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[#040c0b]/78 px-3.5 py-2.5">
-          <dt className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            <ShieldCheck className="size-3.5 text-purple-300" aria-hidden="true" />
-            <span>Session Posture</span>
-          </dt>
-          <dd className="mt-1 text-sm font-semibold text-slate-100">Trusted (Mock)</dd>
-        </div>
+        <StatTile
+          variant="inset"
+          label="Devices Reachable"
+          value={onlineDevices.length + standbyDevices.length}
+          suffix={`of ${devices.length}`}
+          icon={Radio}
+          iconClassName="text-emerald-300"
+        />
+        <StatTile
+          variant="inset"
+          label="Avg Mesh Latency"
+          value={avgLatency > 0 ? `${avgLatency} ms` : '—'}
+          icon={Activity}
+          iconClassName="text-blue-300"
+        />
+        <StatTile
+          variant="inset"
+          label="Platform Mix"
+          value={`${windowsCount}W · ${androidCount}A`}
+          suffix="Win / And"
+        />
+        <StatTile
+          variant="inset"
+          label="Session Posture"
+          value="Trusted"
+          suffix="Mock"
+          icon={ShieldCheck}
+          iconClassName="text-purple-300"
+        />
       </dl>
     </Card>
   );

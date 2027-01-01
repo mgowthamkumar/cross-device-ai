@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Info, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { Badge } from '../components/common/Badge';
 import { Card } from '../components/common/Card';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { InfoBanner } from '../components/common/InfoBanner';
 import { PageHeader } from '../components/common/PageHeader';
 import { ConversationPanel } from '../components/voice/ConversationPanel';
 import { VoiceOrb } from '../components/voice/VoiceOrb';
@@ -54,13 +55,10 @@ export function VoiceAssistant() {
         }
       />
 
-      <div className="flex items-start gap-2.5 rounded-xl border border-blue-400/25 bg-blue-500/8 px-4 py-3 text-xs leading-relaxed text-blue-100">
-        <Info className="mt-0.5 size-4 shrink-0 text-blue-300" aria-hidden="true" />
-        <p>
-          Microphone capture and AI responses are simulated locally for this prototype. No audio
-          leaves your browser and no real Windows or Android device actions are executed.
-        </p>
-      </div>
+      <InfoBanner tone="blue">
+        Microphone capture and AI responses are simulated locally for this prototype. No audio
+        leaves your browser and no real Windows or Android device actions are executed.
+      </InfoBanner>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Left Microphone Control Stage */}
@@ -77,7 +75,7 @@ export function VoiceAssistant() {
               id="target-device-select"
               value={selectedTargetId}
               onChange={(event) => setSelectedTargetId(event.target.value)}
-              className="mt-1 min-h-10 w-full rounded-xl border border-[var(--border-default)] bg-[#071310]/86 px-3 text-sm text-slate-100"
+              className="synapse-input mt-1"
             >
               <option value="all">All Online Devices (Mesh Auto-Route)</option>
               {devices.map((device) => (
@@ -88,7 +86,7 @@ export function VoiceAssistant() {
             </select>
           </div>
 
-          <div className="py-2">
+          <div className="py-1">
             <VoiceOrb
               state={voiceState}
               liveTranscript={liveTranscript}

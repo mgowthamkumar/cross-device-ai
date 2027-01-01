@@ -62,6 +62,20 @@ export function TopBar({ menuOpen, onOpenMenu }: TopBarProps) {
         <span
           className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium whitespace-nowrap ${statusColor}`}
         >
+          <span className="relative flex size-2 shrink-0" aria-hidden="true">
+            {assistantMode === 'online' && (
+              <span className="animate-status-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+            )}
+            <span
+              className={`relative inline-flex size-2 rounded-full ${
+                assistantMode === 'online'
+                  ? 'bg-emerald-400'
+                  : assistantMode === 'standby'
+                    ? 'bg-amber-400'
+                    : 'bg-purple-400'
+              }`}
+            />
+          </span>
           <Sparkles className="size-3.5" aria-hidden="true" />
           <span>{statusText}</span>
           <span className="text-slate-400" aria-hidden="true">

@@ -1,9 +1,7 @@
 import {
-  BatteryCharging,
-  BatteryMedium,
   Laptop,
   Monitor,
-  Plug,
+  Power,
   Radio,
   ShieldCheck,
   Smartphone,
@@ -11,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { Device, DeviceCapability } from '../../types';
 import { Badge } from '../common/Badge';
+import { BatteryLevel } from '../common/BatteryLevel';
 import { Button } from '../common/Button';
 import { Card } from '../common/Card';
 import { StatusIndicator } from '../common/StatusIndicator';
@@ -37,6 +36,13 @@ function getDeviceIcon(formFactor: Device['formFactor']) {
   }
 }
 
+function getLatencyQuality(ms: number | null): { label: string; color: string } {
+  if (ms === null) return { label: 'Unreachable', color: 'text-[var(--text-muted)]' };
+  if (ms <= 20) return { label: 'Fast', color: 'text-emerald-300' };
+  if (ms <= 35) return { label: 'Good', color: 'text-blue-300' };
+  return { label: 'Fair', color: 'text-amber-300' };
+}
+
 interface DeviceCardProps {
   device: Device;
   onPing: (id: string) => void;
@@ -54,24 +60,35 @@ export function DeviceCard({
 }: DeviceCardProps) {
   const Icon = getDeviceIcon(device.formFactor);
   const isWindows = device.platform === 'windows';
+  const quality = getLatencyQuality(device.latencyMs);
 
   return (
     <Card
       interactive
       padding={compact ? 'sm' : 'md'}
-      className="flex h-full flex-col justify-between gap-4"
+      className="card-lift flex h-full flex-col justify-between gap-4"
     >
       <div>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div
-              className={`flex size-10 shrink-0 items-center justify-center rounded-xl border ${
+              className={`relative flex size-10 shrink-0 items-center justify-center rounded-xl border ${
                 isWindows
                   ? 'border-blue-400/30 bg-blue-500/12 text-blue-300'
                   : 'border-purple-400/30 bg-purple-500/12 text-purple-300'
               }`}
             >
               <Icon className="size-5" aria-hidden="true" />
+              <span
+                aria-hidden="true"
+                className={`absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-[#060d0c] ${
+                  device.status === 'online'
+                    ? 'bg-emerald-400'
+                    : device.status === 'standby'
+                      ? 'bg-amber-400'
+                      : 'bg-slate-500'
+                }`}
+              />
             </div>
             <div className="min-w-0">
               <h3 className="truncate text-sm font-semibold text-slate-50">{device.name}</h3>
@@ -94,37 +111,31 @@ export function DeviceCard({
           )}
         </div>
 
-        <dl className="mt-4 grid grid-cols-3 gap-2 rounded-xl border border-[var(--border-subtle)] bg-[#040c0b]/80 p-2.5 text-xs">
+        <dl className="mt-4 grid grid-cols-3 gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[#040c0b]/80 p-2.5 text-xs">
           <div>
             <dt className="text-[var(--text-muted)]">Power</dt>
-            <dd className="mt-0.5 flex items-center gap-1 font-mono text-slate-100 tabular-nums">
-              {device.batteryPercent === null ? (
-                <>
-                  <Plug className="size-3 text-blue-300 shrink-0" aria-hidden="true" />
-                  <span>AC</span>
-                </>
-              ) : device.isCharging ? (
-                <>
-                  <BatteryCharging className="size-3 text-emerald-300 shrink-0" aria-hidden="true" />
-                  <span>{device.batteryPercent}%</span>
-                </>
-              ) : (
-                <>
-                  <BatteryMedium className="size-3 text-slate-300 shrink-0" aria-hidden="true" />
-                  <span>{device.batteryPercent}%</span>
-                </>
-              )}
+            <dd className="mt-0.5">
+              <BatteryLevel
+                percent={device.batteryPercent}
+                isCharging={device.isCharging}
+                showBar={!compact && device.batteryPercent !== null}
+              />
             </dd>
           </div>
           <div>
             <dt className="text-[var(--text-muted)]">Latency</dt>
             <dd className="mt-0.5 font-mono text-slate-100 tabular-nums">
               {device.latencyMs !== null ? `${device.latencyMs} ms` : '—'}
+              <span className={`block font-sans text-[10px] ${quality.color}`}>
+                {quality.label}
+              </span>
             </dd>
           </div>
           <div>
             <dt className="text-[var(--text-muted)]">Seen</dt>
-            <dd className="mt-0.5 truncate text-slate-100">{device.lastSeen}</dd>
+            <dd className="mt-0.5 truncate text-slate-100" title={device.lastSeen}>
+              {device.lastSeen}
+            </dd>
           </div>
         </dl>
 
@@ -142,7 +153,7 @@ export function DeviceCard({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--border-subtle)]">
+      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
         <Button
           variant="secondary"
           size="sm"
@@ -159,9 +170,10 @@ export function DeviceCard({
             variant="ghost"
             size="sm"
             onClick={() => onToggleStatus(device.id)}
-            aria-label={`Mark ${device.name} ${device.status === 'offline' ? 'online' : 'offline'}`}
+            aria-label={`${device.status === 'offline' ? 'Connect' : 'Disconnect'} ${device.name}`}
           >
-            {device.status === 'offline' ? 'Go Online' : 'Go Offline'}
+            <Power className="size-3.5" aria-hidden="true" />
+            <span>{device.status === 'offline' ? 'Connect' : 'Disconnect'}</span>
           </Button>
         )}
 
@@ -172,7 +184,7 @@ export function DeviceCard({
             onClick={() => onInspect(device)}
             aria-label={`Inspect ${device.name}`}
           >
-            Inspect
+            Details
           </Button>
         )}
       </div>

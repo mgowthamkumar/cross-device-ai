@@ -1,8 +1,13 @@
 export { Badge } from './common/Badge';
+export { BatteryLevel } from './common/BatteryLevel';
 export { Button } from './common/Button';
 export { Card } from './common/Card';
 export { ConfirmDialog } from './common/ConfirmDialog';
+export { InfoBanner } from './common/InfoBanner';
+export { ModalDialog } from './common/ModalDialog';
 export { PageHeader } from './common/PageHeader';
+export { SegmentedControl } from './common/SegmentedControl';
+export { StatTile } from './common/StatTile';
 export { StatusIndicator } from './common/StatusIndicator';
 export { ToggleSwitch } from './common/ToggleSwitch';
 export { ToastRegion } from './common/ToastRegion';

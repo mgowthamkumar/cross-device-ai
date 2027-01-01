@@ -1,10 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
-import type { ToastItem } from '../types';
+import type { ToastItem, ToastKind } from '../types';
 
 export interface ToastInput {
   title: string;
   description?: string;
   variant?: ToastItem['variant'];
+  kind?: ToastKind;
 }
 
 export function useToasts() {

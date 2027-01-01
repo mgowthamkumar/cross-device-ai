@@ -478,3 +478,100 @@ input[type="range"].synapse-range {
 :root[data-density="compact"] .card-pad {
   padding: 1rem;
 }
+
+/* Shared form control styling preserving the existing theme colors */
+.synapse-input {
+  min-block-size: 2.5rem;
+  inline-size: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-default);
+  background-color: rgba(7, 19, 16, 0.9);
+  padding-inline: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.synapse-input::placeholder {
+  color: var(--text-muted);
+}
+
+.synapse-input:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+.synapse-input:focus-visible {
+  border-color: var(--focus-ring);
+}
+
+/* Subtle desktop-app entrance and status animations (motion-preference safe) */
+@keyframes synapse-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes synapse-status-ping {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.7;
+  }
+  75%,
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+@keyframes synapse-core-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.8;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-effects="reduced"]) .animate-enter {
+    animation: synapse-fade-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  :root:not([data-effects="reduced"]) .animate-status-ping {
+    animation: synapse-status-ping 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  :root:not([data-effects="reduced"]) .animate-core-breathe {
+    animation: synapse-core-breathe 3.6s ease-in-out infinite;
+  }
+
+  :root:not([data-effects="reduced"]) .card-lift {
+    transition:
+      transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.18s ease,
+      background-color 0.18s ease;
+  }
+
+  :root:not([data-effects="reduced"]) .card-lift:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* Sidebar active indicator glow */
+.nav-active-pill {
+  background-image: linear-gradient(180deg, var(--accent-primary), var(--accent-secondary));
+}
+
+/* Thin subtle scrollbars for internal panels */
+.panel-scroll {
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}

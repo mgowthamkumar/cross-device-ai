@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Bell,
+  CheckCircle2,
   Cpu,
   Mic,
   Palette,
@@ -19,9 +20,9 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import type { AccentTheme, AppPreferences } from '../types';
 
 const accentOptions: { id: AccentTheme; label: string; swatch: string }[] = [
-  { id: 'blue-purple', label: 'Blue & Purple', swatch: 'from-blue-500 to-purple-500' },
-  { id: 'blue', label: 'Electric Blue', swatch: 'from-blue-500 to-cyan-400' },
-  { id: 'purple', label: 'Cosmic Violet', swatch: 'from-purple-500 to-indigo-500' },
+  { id: 'blue-purple', label: 'Aurora (Default)', swatch: 'from-blue-500 via-emerald-500 to-emerald-100' },
+  { id: 'blue', label: 'Midnight Blue', swatch: 'from-blue-500 to-cyan-400' },
+  { id: 'purple', label: 'Deep Violet', swatch: 'from-purple-500 to-indigo-500' },
 ];
 
 export function Settings() {
@@ -34,6 +35,25 @@ export function Settings() {
       title: 'Preferences saved locally',
       description: 'Changes apply immediately across this mock session.',
       variant: 'success',
+      kind: 'system',
+    });
+  };
+
+  const handleTestNotification = () => {
+    if (!preferences.activityToasts) {
+      notify({
+        title: 'Action toasts are currently off',
+        description: 'Enable "Show simulated action toasts" to receive regular activity alerts.',
+        variant: 'warning',
+        kind: 'system',
+      });
+      return;
+    }
+    notify({
+      title: 'Test notification delivered',
+      description: 'Your notification preferences are working as expected.',
+      variant: 'success',
+      kind: 'activity',
     });
   };
 
@@ -42,23 +62,31 @@ export function Settings() {
       <PageHeader
         eyebrow="Preferences"
         title="Settings"
-        description="Customize appearance, voice simulation behavior, notifications, and workspace defaults."
+        description="Customize application behavior, appearance, voice simulation, and notification preferences."
         actions={
-          <Button variant="primary" size="md" onClick={handleSaveFeedback}>
-            <Save className="size-4" aria-hidden="true" />
-            <span>Save Preferences</span>
-          </Button>
+          <>
+            <Badge variant="success">
+              <CheckCircle2 className="size-3" aria-hidden="true" />
+              <span>Auto-saved locally</span>
+            </Badge>
+            <Button variant="primary" size="md" onClick={handleSaveFeedback}>
+              <Save className="size-4" aria-hidden="true" />
+              <span>Save Preferences</span>
+            </Button>
+          </>
         }
       />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        {/* General */}
+        {/* Application Preferences */}
         <Card padding="md" className="space-y-4">
           <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] pb-3">
             <SlidersHorizontal className="size-4.5 text-[var(--accent-primary)]" aria-hidden="true" />
             <div>
-              <h2 className="text-base font-semibold text-slate-50">General</h2>
-              <p className="text-xs text-[var(--text-muted)]">Identity and default routing preferences</p>
+              <h2 className="text-base font-semibold text-slate-50">Application Preferences</h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Profile identity, routing target, and desktop behavior
+              </p>
             </div>
           </div>
 
@@ -72,7 +100,7 @@ export function Settings() {
                 type="text"
                 value={preferences.displayName}
                 onChange={(event) => updatePreferences({ displayName: event.target.value })}
-                className="mt-1.5 min-h-10 w-full rounded-xl border border-[var(--border-default)] bg-[#071310]/86 px-3 text-sm text-slate-100"
+                className="synapse-input mt-1.5"
               />
             </div>
 
@@ -84,7 +112,7 @@ export function Settings() {
                 id="pref-wake-phrase"
                 value={preferences.wakePhrase}
                 onChange={(event) => updatePreferences({ wakePhrase: event.target.value })}
-                className="mt-1.5 min-h-10 w-full rounded-xl border border-[var(--border-default)] bg-[#071310]/86 px-3 text-sm text-slate-100"
+                className="synapse-input mt-1.5"
               >
                 <option value="Hey Synapse">Hey Synapse</option>
                 <option value="Synapse">Synapse</option>
@@ -100,7 +128,7 @@ export function Settings() {
                 id="pref-default-device"
                 value={preferences.defaultDeviceId}
                 onChange={(event) => updatePreferences({ defaultDeviceId: event.target.value })}
-                className="mt-1.5 min-h-10 w-full rounded-xl border border-[var(--border-default)] bg-[#071310]/86 px-3 text-sm text-slate-100"
+                className="synapse-input mt-1.5"
               >
                 {devices.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -118,7 +146,7 @@ export function Settings() {
                 id="pref-language"
                 value={preferences.language}
                 onChange={(event) => updatePreferences({ language: event.target.value })}
-                className="mt-1.5 min-h-10 w-full rounded-xl border border-[var(--border-default)] bg-[#071310]/86 px-3 text-sm text-slate-100"
+                className="synapse-input mt-1.5"
               >
                 <option value="English (US)">English (US)</option>
                 <option value="English (UK)">English (UK)</option>
@@ -127,12 +155,18 @@ export function Settings() {
             </div>
           </div>
 
-          <div className="pt-2 border-t border-[var(--border-subtle)]">
+          <div className="space-y-4 pt-2 border-t border-[var(--border-subtle)]">
             <ToggleSwitch
               label="Launch companion agent on system startup"
               description="Mock setting stored for future Windows and Android desktop clients."
               checked={preferences.launchOnStartup}
               onChange={(next) => updatePreferences({ launchOnStartup: next })}
+            />
+            <ToggleSwitch
+              label="Minimize to system tray on close"
+              description="Keep the desktop agent reachable in the background (mock preference)."
+              checked={preferences.minimizeToTray}
+              onChange={(next) => updatePreferences({ minimizeToTray: next })}
             />
           </div>
         </Card>
@@ -143,12 +177,14 @@ export function Settings() {
             <Palette className="size-4.5 text-[var(--accent-secondary)]" aria-hidden="true" />
             <div>
               <h2 className="text-base font-semibold text-slate-50">Appearance</h2>
-              <p className="text-xs text-[var(--text-muted)]">Accent balance, density, and visual effects</p>
+              <p className="text-xs text-[var(--text-muted)]">
+                Preserve the default theme or tune subtle glow and density
+              </p>
             </div>
           </div>
 
           <fieldset>
-            <legend className="text-xs font-medium text-slate-200">Accent palette</legend>
+            <legend className="text-xs font-medium text-slate-200">Theme atmosphere</legend>
             <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               {accentOptions.map((option) => {
                 const selected = preferences.accentTheme === option.id;
@@ -160,7 +196,7 @@ export function Settings() {
                     onClick={() => updatePreferences({ accentTheme: option.id })}
                     className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors ${
                       selected
-                        ? 'border-blue-400/55 bg-blue-500/12 text-white'
+                        ? 'border-emerald-300/50 bg-emerald-500/12 text-white'
                         : 'border-[var(--border-default)] bg-[#071310]/86 text-[var(--text-secondary)] hover:bg-[#0e221c]'
                     }`}
                   >
@@ -184,7 +220,7 @@ export function Settings() {
             />
             <ToggleSwitch
               label="Reduced visual effects"
-              description="Disables ambient backdrop glow, blur surfaces, and continuous orb motion."
+              description="Disables ambient backdrop glow, blur surfaces, and continuous animations."
               checked={preferences.reducedEffects}
               onChange={(next) => updatePreferences({ reducedEffects: next })}
             />
@@ -197,7 +233,9 @@ export function Settings() {
             <Mic className="size-4.5 text-[var(--accent-primary)]" aria-hidden="true" />
             <div>
               <h2 className="text-base font-semibold text-slate-50">Voice &amp; Audio</h2>
-              <p className="text-xs text-[var(--text-muted)]">Configure simulated assistant speech preferences</p>
+              <p className="text-xs text-[var(--text-muted)]">
+                Configure simulated assistant speech preferences
+              </p>
             </div>
           </div>
 
@@ -213,7 +251,7 @@ export function Settings() {
                   voiceStyle: event.target.value as AppPreferences['voiceStyle'],
                 })
               }
-              className="mt-1.5 min-h-10 w-full rounded-xl border border-[var(--border-default)] bg-[#101624] px-3 text-sm text-slate-100"
+              className="synapse-input mt-1.5"
             >
               <option value="Neural Calm">Neural Calm</option>
               <option value="Crisp Studio">Crisp Studio</option>
@@ -227,7 +265,7 @@ export function Settings() {
                 <label htmlFor="pref-speech-speed" className="font-medium text-slate-200">
                   Speech speed
                 </label>
-                <span className="font-mono text-[var(--accent-primary)] tabular-nums">
+                <span className="font-mono text-emerald-300 tabular-nums">
                   {preferences.speechSpeed.toFixed(2)}x
                 </span>
               </div>
@@ -250,7 +288,7 @@ export function Settings() {
                 <label htmlFor="pref-silence-delay" className="font-medium text-slate-200">
                   Silence auto-send
                 </label>
-                <span className="font-mono text-[var(--accent-primary)] tabular-nums">
+                <span className="font-mono text-emerald-300 tabular-nums">
                   {preferences.silenceDelaySec.toFixed(1)}s
                 </span>
               </div>
@@ -287,12 +325,21 @@ export function Settings() {
 
         {/* Notifications & Privacy */}
         <Card padding="md" className="space-y-4">
-          <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] pb-3">
-            <Bell className="size-4.5 text-[var(--accent-secondary)]" aria-hidden="true" />
-            <div>
-              <h2 className="text-base font-semibold text-slate-50">Notifications &amp; Privacy</h2>
-              <p className="text-xs text-[var(--text-muted)]">Manage toast feedback and local mock retention</p>
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+            <div className="flex items-center gap-2.5">
+              <Bell className="size-4.5 text-[var(--accent-secondary)]" aria-hidden="true" />
+              <div>
+                <h2 className="text-base font-semibold text-slate-50">
+                  Notifications &amp; Privacy
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Controls actually govern live toast notifications
+                </p>
+              </div>
             </div>
+            <Button variant="secondary" size="sm" onClick={handleTestNotification}>
+              Test Alert
+            </Button>
           </div>
 
           <div className="space-y-4">
@@ -304,13 +351,13 @@ export function Settings() {
             />
             <ToggleSwitch
               label="Security verification alerts"
-              description="Highlight simulated elevated actions such as screen lock requests."
+              description="Show toast alerts for screen locks, activations, and revocations."
               checked={preferences.securityAlerts}
               onChange={(next) => updatePreferences({ securityAlerts: next })}
             />
             <ToggleSwitch
               label="Device offline alerts"
-              description="Flag when a mock Windows or Android endpoint loses reachability."
+              description="Notify when a mock Windows or Android endpoint disconnects."
               checked={preferences.offlineAlerts}
               onChange={(next) => updatePreferences({ offlineAlerts: next })}
             />

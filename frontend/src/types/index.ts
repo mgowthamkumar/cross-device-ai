@@ -102,6 +102,7 @@ export interface AppPreferences {
   defaultDeviceId: string;
   language: string;
   launchOnStartup: boolean;
+  minimizeToTray: boolean;
   accentTheme: AccentTheme;
   compactDensity: boolean;
   reducedEffects: boolean;
@@ -115,6 +116,8 @@ export interface AppPreferences {
   offlineAlerts: boolean;
   saveLocalHistory: boolean;
 }
+
+export type ToastKind = 'activity' | 'security' | 'offline' | 'system';
 
 export interface ToastItem {
   id: string;

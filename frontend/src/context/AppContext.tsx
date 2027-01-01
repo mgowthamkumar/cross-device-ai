@@ -112,12 +112,15 @@ interface AppContextValue {
   pauseToast: (id: string) => void;
   resumeToast: (id: string) => void;
   logActivity: (input: LogActivityInput) => void;
+  clearActivities: () => void;
   pingDevice: (deviceId: string) => void;
+  sendMockHandoff: (deviceId: string, payloadType: 'clipboard' | 'file') => void;
   toggleDeviceStatus: (deviceId: string) => void;
   toggleDeviceTrust: (deviceId: string) => void;
   pairMockDevice: (input: AddDeviceInput) => void;
   removeDevice: (deviceId: string) => void;
   addMockUser: (input: AddUserInput) => void;
+  approveMockUser: (userId: string) => void;
   toggleUserSuspension: (userId: string) => void;
   revokeUser: (userId: string) => void;
   toggleAuthMethod: (methodId: string) => void;
@@ -145,11 +148,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const notify = useCallback(
     (input: ToastInput) => {
-      if (preferences.activityToasts || input.variant === 'warning') {
+      const kind = input.kind ?? 'activity';
+      if (kind === 'system') {
+        pushToast(input);
+        return;
+      }
+      if (kind === 'security') {
+        if (preferences.securityAlerts) pushToast(input);
+        return;
+      }
+      if (kind === 'offline') {
+        if (preferences.offlineAlerts) pushToast(input);
+        return;
+      }
+      if (preferences.activityToasts) {
         pushToast(input);
       }
     },
-    [preferences.activityToasts, pushToast],
+    [preferences.activityToasts, preferences.offlineAlerts, preferences.securityAlerts, pushToast],
   );
 
   // Sync visual preference attributes to <html>
@@ -192,6 +208,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     setActivities((prev) => [entry, ...prev].slice(0, 20));
   }, []);
+
+  const clearActivities = useCallback(() => {
+    setActivities([]);
+    notify({ title: 'Activity log cleared', variant: 'info' });
+  }, [notify]);
 
   const setAssistantMode = useCallback(
     (mode: AssistantMode) => {
@@ -276,6 +297,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         title: `${device.name} is now ${nextStatus}`,
         description: 'Mock device status updated.',
         variant: nextStatus === 'online' ? 'success' : 'warning',
+        kind: nextStatus === 'offline' ? 'offline' : 'activity',
+      });
+    },
+    [devices, logActivity, notify],
+  );
+
+  const sendMockHandoff = useCallback(
+    (deviceId: string, payloadType: 'clipboard' | 'file') => {
+      const device = devices.find((d) => d.id === deviceId);
+      if (!device) return;
+      if (device.status === 'offline') {
+        notify({
+          title: `${device.name} is offline`,
+          description: 'Reconnect this mock device before sending a handoff.',
+          variant: 'warning',
+          kind: 'offline',
+        });
+        return;
+      }
+      const label = payloadType === 'clipboard' ? 'Clipboard snippet' : 'Sample document';
+      logActivity({
+        title: `Sent ${label.toLowerCase()} to ${device.name}`,
+        description: `Simulated ${payloadType} handoff preview completed.`,
+        category: payloadType === 'clipboard' ? 'clipboard' : 'device',
+        sourceDevice: 'Web Console',
+        targetDevice: device.name,
+        status: 'simulated',
+      });
+      notify({
+        title: `${label} sent to ${device.name}`,
+        description: 'Simulated local mesh handoff complete.',
+        variant: 'success',
       });
     },
     [devices, logActivity, notify],
@@ -397,6 +450,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [logActivity, notify],
   );
 
+  const approveMockUser = useCallback(
+    (userId: string) => {
+      const target = users.find((u) => u.id === userId);
+      if (!target) return;
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === userId
+            ? { ...u, status: 'active', lastVerified: `Today, ${formatTimeNow()}` }
+            : u,
+        ),
+      );
+      logActivity({
+        title: `Activated ${target.name}`,
+        description: 'Mock invite approved and access activated.',
+        category: 'security',
+        sourceDevice: 'Web Console',
+        status: 'completed',
+      });
+      notify({
+        title: `${target.name} is now active`,
+        description: 'Mock account approved for paired devices.',
+        variant: 'success',
+        kind: 'security',
+      });
+    },
+    [users, logActivity, notify],
+  );
+
   const toggleUserSuspension = useCallback(
     (userId: string) => {
       const target = users.find((u) => u.id === userId);
@@ -432,6 +513,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         title: `Access revoked for ${target.name}`,
         description: 'Removed from mock security directory.',
         variant: 'info',
+        kind: 'security',
       });
     },
     [users, logActivity, notify],
@@ -531,12 +613,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     pauseToast,
     resumeToast,
     logActivity,
+    clearActivities,
     pingDevice,
+    sendMockHandoff,
     toggleDeviceStatus,
     toggleDeviceTrust,
     pairMockDevice,
     removeDevice,
     addMockUser,
+    approveMockUser,
     toggleUserSuspension,
     revokeUser,
     toggleAuthMethod,

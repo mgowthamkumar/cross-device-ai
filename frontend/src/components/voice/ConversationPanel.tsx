@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Send, Sparkles, Trash2, User } from 'lucide-react';
+import { Check, Copy, Send, Sparkles, Trash2, User, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { VoiceMessage, VoiceState } from '../../types';
 import { Badge } from '../common/Badge';
@@ -23,10 +23,15 @@ export function ConversationPanel({
   const [draft, setDraft] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const { notify } = useApp();
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    endRef.current?.scrollIntoView({
+      behavior: prefersReduced ? 'auto' : 'smooth',
+      block: 'end',
+    });
   }, [messages.length, voiceState]);
 
   const handleSubmit = (event: React.FormEvent) => {
@@ -46,6 +51,7 @@ export function ConversationPanel({
         title: 'Clipboard unavailable',
         description: 'Copy permission was blocked in this browser preview.',
         variant: 'warning',
+        kind: 'system',
       });
     }
   };
@@ -54,7 +60,12 @@ export function ConversationPanel({
     <div className="flex h-full min-h-[30rem] flex-col rounded-2xl surface-card overflow-hidden">
       <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-3.5">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-slate-50">Conversation</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-base font-semibold text-slate-50">Conversation History</h2>
+            <span className="rounded-full border border-[var(--border-subtle)] bg-[#071512] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+              {messages.length}
+            </span>
+          </div>
           <p className="text-xs text-[var(--text-muted)]">
             Simulated transcript · local mock assistant
           </p>
@@ -71,8 +82,8 @@ export function ConversationPanel({
       </div>
 
       <div
-        className="flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-5"
-        style={{ maxBlockSize: '28rem', overscrollBehavior: 'contain' }}
+        className="panel-scroll flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-5"
+        style={{ maxBlockSize: '28rem' }}
         aria-live="polite"
       >
         {messages.map((msg) => {
@@ -80,7 +91,7 @@ export function ConversationPanel({
           return (
             <div
               key={msg.id}
-              className={`flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
+              className={`animate-enter flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
             >
               <div
                 className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border ${
@@ -131,7 +142,7 @@ export function ConversationPanel({
                     type="button"
                     onClick={() => void handleCopy(msg)}
                     aria-label={copiedId === msg.id ? 'Message copied' : 'Copy message'}
-                    className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                    className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-md text-slate-400 hover:bg-[#0f2620] hover:text-slate-100"
                   >
                     {copiedId === msg.id ? (
                       <Check className="size-3.5 text-emerald-300" aria-hidden="true" />
@@ -163,7 +174,7 @@ export function ConversationPanel({
                 className="size-2 rounded-full bg-purple-400 typing-dot typing-dot-active"
                 style={{ animationDelay: '320ms' }}
               />
-              <span className="ml-2 text-xs text-[var(--text-muted)]">Simulating response…</span>
+              <span className="ml-2 text-xs text-[var(--text-muted)]">Processing intent…</span>
             </div>
           </div>
         )}
@@ -172,30 +183,53 @@ export function ConversationPanel({
 
       <form
         onSubmit={handleSubmit}
-        className="flex items-center gap-2.5 border-t border-[var(--border-subtle)] bg-[#040c0b]/85 p-3.5"
+        className="space-y-2 border-t border-[var(--border-subtle)] bg-[#040c0b]/85 p-3.5"
       >
-        <label htmlFor="voice-text-input" className="visually-hidden">
-          Type a simulated command for Synapse AI
-        </label>
-        <input
-          id="voice-text-input"
-          type="text"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder="Type a simulated command (e.g. Check Android battery)…"
-          className="min-h-11 flex-1 rounded-xl border border-[var(--border-default)] bg-[#091714]/92 px-3.5 text-sm text-slate-100 placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
-        />
-        <Button
-          type="submit"
-          variant="primary"
-          size="md"
-          disabled={!draft.trim()}
-          aria-label="Send message"
-          className="min-h-11"
-        >
-          <Send className="size-4" aria-hidden="true" />
-          <span className="hidden sm:inline">Send</span>
-        </Button>
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <label htmlFor="voice-text-input" className="text-xs font-medium text-[var(--text-secondary)]">
+            Command input
+          </label>
+          <span className="hidden text-[11px] text-[var(--text-muted)] sm:inline">
+            Press Enter to send simulated prompt
+          </span>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <div className="relative flex-1">
+            <input
+              ref={inputRef}
+              id="voice-text-input"
+              type="text"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder="e.g. Check battery on all Android devices…"
+              className="synapse-input min-h-11 pr-9"
+            />
+            {draft.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft('');
+                  inputRef.current?.focus();
+                }}
+                aria-label="Clear command input"
+                className="absolute top-1/2 right-2 inline-flex min-h-7 min-w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:bg-[#102620] hover:text-white"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <Button
+            type="submit"
+            variant="primary"
+            size="md"
+            disabled={!draft.trim()}
+            aria-label="Send command"
+            className="min-h-11 shrink-0"
+          >
+            <Send className="size-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Send</span>
+          </Button>
+        </div>
       </form>
     </div>
   );
