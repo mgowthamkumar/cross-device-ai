@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="synapse-grad" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#60a5fa" />
+      <stop offset="1" stop-color="#a78bfa" />
+    </linearGradient>
+    <radialGradient id="synapse-glow" cx="50%" cy="50%" r="50%">
+      <stop stop-color="#60a5fa" stop-opacity="0.35" />
+      <stop offset="1" stop-color="#07090f" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#0b101b" />
+  <circle cx="32" cy="32" r="24" fill="url(#synapse-glow)" />
+  <path
+    d="M32 14C22.059 14 14 22.059 14 32C14 36.12 15.384 39.916 17.712 42.952"
+    stroke="url(#synapse-grad)"
+    stroke-width="3.5"
+    stroke-linecap="round"
+  />
+  <path
+    d="M32 50C41.941 50 50 41.941 50 32C50 27.88 48.616 24.084 46.288 21.048"
+    stroke="url(#synapse-grad)"
+    stroke-width="3.5"
+    stroke-linecap="round"
+  />
+  <circle cx="32" cy="32" r="7" fill="url(#synapse-grad)" />
+  <circle cx="21" cy="21" r="3.5" fill="#93c5fd" />
+  <circle cx="43" cy="43" r="3.5" fill="#c4b5fd" />
+</svg>
