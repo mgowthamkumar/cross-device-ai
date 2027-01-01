@@ -1,14 +1,17 @@
-"""Asynchronous HTTP client foundation built on HTTPX (Phase L2.1).
+"""Asynchronous HTTP client foundation built on HTTPX (Phases L2.1 & L2.2).
 
 Provides a reusable, TLS-verified ``httpx.AsyncClient`` wrapper configured from
-``AgentConfig``. Does not perform authentication, remote command execution, or
-sensitive payload/header logging.
+``AgentConfig`` with consistent connect/read/write/pool timeouts and granular,
+secret-safe error classification. No automatic retries, authentication,
+WebSocket communication, or remote command execution are performed here.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import socket
+import ssl
 import time
 from collections.abc import Mapping
 from types import TracebackType
@@ -32,34 +35,150 @@ QueryParams = Mapping[str, str | int | float | bool]
 class HttpClientError(RuntimeError):
     """Base exception for safe, structured HTTP client failures."""
 
+    error_category: str = "http_error"
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        method: str,
+        path: str,
+        error_category: str,
+        elapsed_ms: float | None = None,
+    ) -> None:
+        self.method = method
+        self.path = path
+        self.error_category = error_category
+        self.elapsed_ms = elapsed_ms
+        super().__init__(message)
+
 
 class HttpTimeoutError(HttpClientError):
     """Raised when an HTTP request exceeds the configured timeout."""
 
-    def __init__(self, *, method: str, path: str) -> None:
-        self.method = method
-        self.path = path
-        super().__init__(f"HTTP {method} {path} timed out.")
+    def __init__(
+        self,
+        *,
+        method: str,
+        path: str,
+        timeout_type: str = "timeout",
+        elapsed_ms: float | None = None,
+    ) -> None:
+        self.timeout_type = timeout_type
+        super().__init__(
+            f"HTTP {method} {path} timed out ({timeout_type}).",
+            method=method,
+            path=path,
+            error_category=timeout_type,
+            elapsed_ms=elapsed_ms,
+        )
 
 
 class HttpConnectionError(HttpClientError):
     """Raised when the client cannot reach or complete a request to the server."""
 
-    def __init__(self, *, method: str, path: str, reason: str) -> None:
-        self.method = method
-        self.path = path
+    def __init__(
+        self,
+        *,
+        method: str,
+        path: str,
+        reason: str,
+        error_category: str = "network_error",
+        elapsed_ms: float | None = None,
+    ) -> None:
         self.reason = reason
-        super().__init__(f"HTTP {method} {path} connection failed ({reason}).")
+        super().__init__(
+            f"HTTP {method} {path} connection failed ({error_category}, {reason}).",
+            method=method,
+            path=path,
+            error_category=error_category,
+            elapsed_ms=elapsed_ms,
+        )
 
 
 class HttpStatusError(HttpClientError):
     """Raised when the server returns a non-success (4xx/5xx) HTTP status."""
 
-    def __init__(self, *, method: str, path: str, status_code: int) -> None:
-        self.method = method
-        self.path = path
+    def __init__(
+        self,
+        *,
+        method: str,
+        path: str,
+        status_code: int,
+        elapsed_ms: float | None = None,
+    ) -> None:
         self.status_code = status_code
-        super().__init__(f"HTTP {method} {path} returned status {status_code}.")
+        category = (
+            "http_server_error"
+            if 500 <= status_code < 600
+            else "http_client_error"
+        )
+        super().__init__(
+            f"HTTP {method} {path} returned status {status_code}.",
+            method=method,
+            path=path,
+            error_category=category,
+            elapsed_ms=elapsed_ms,
+        )
+
+    @property
+    def is_client_error(self) -> bool:
+        """Return ``True`` for HTTP 4xx responses."""
+        return 400 <= self.status_code < 500
+
+    @property
+    def is_server_error(self) -> bool:
+        """Return ``True`` for HTTP 5xx responses."""
+        return 500 <= self.status_code < 600
+
+
+def _classify_timeout(exc: httpx.TimeoutException) -> str:
+    if isinstance(exc, httpx.ConnectTimeout):
+        return "connect_timeout"
+    if isinstance(exc, httpx.ReadTimeout):
+        return "read_timeout"
+    if isinstance(exc, httpx.WriteTimeout):
+        return "write_timeout"
+    if isinstance(exc, httpx.PoolTimeout):
+        return "pool_timeout"
+    return "timeout"
+
+
+def _classify_connection_error(exc: httpx.RequestError) -> str:
+    cause = exc.__cause__
+    lowered = str(exc).lower()
+
+    if isinstance(cause, ConnectionRefusedError) or any(
+        marker in lowered
+        for marker in (
+            "connection refused",
+            "actively refused",
+            "errno 111",
+            "winerror 10061",
+        )
+    ):
+        return "connection_refused"
+
+    if isinstance(cause, socket.gaierror) or any(
+        marker in lowered
+        for marker in (
+            "name or service not known",
+            "getaddrinfo failed",
+            "nodename nor servname",
+            "temporary failure in name resolution",
+            "winerror 11001",
+            "errno -2",
+            "errno -3",
+        )
+    ):
+        return "dns_failure"
+
+    if isinstance(cause, ssl.SSLError) or any(
+        marker in lowered for marker in ("certificate", "ssl", "tls")
+    ):
+        return "tls_error"
+
+    return "network_error"
 
 
 def _validate_relative_path(path: str) -> str:
@@ -67,7 +186,9 @@ def _validate_relative_path(path: str) -> str:
     if not path or not path.startswith("/"):
         raise ValueError("HTTP request path must be a relative path starting with '/'.")
     if path.startswith("//") or "://" in path or "\\" in path:
-        raise ValueError("HTTP request path must not contain a scheme, host, or backslashes.")
+        raise ValueError(
+            "HTTP request path must not contain a scheme, host, or backslashes."
+        )
     if any(ch in path for ch in ("\r", "\n", "\x00")):
         raise ValueError("HTTP request path must not contain control characters.")
     route_part = urlsplit(path).path
@@ -93,7 +214,13 @@ class SynapseHttpClient:
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._base_url = config.integration_http_url.rstrip("/")
-        self._timeout = httpx.Timeout(config.request_timeout_sec)
+        timeout_value = config.request_timeout_sec
+        self._timeout = httpx.Timeout(
+            connect=timeout_value,
+            read=timeout_value,
+            write=timeout_value,
+            pool=timeout_value,
+        )
         self._default_headers: dict[str, str] = {
             "Accept": "application/json",
             "User-Agent": f"{config.agent_name}/{__version__}",
@@ -116,6 +243,11 @@ class SynapseHttpClient:
     def timeout_seconds(self) -> float | None:
         """Configured per-operation request timeout in seconds."""
         return self._timeout.read
+
+    @property
+    def timeout(self) -> httpx.Timeout:
+        """Configured connect/read/write/pool timeout object."""
+        return self._timeout
 
     @property
     def is_open(self) -> bool:
@@ -141,9 +273,13 @@ class SynapseHttpClient:
                     transport=self._transport,
                 )
                 logger.debug(
-                    "Initialized HTTP client | base_url=%s | timeout=%ss | tls_verify=%s",
+                    "Initialized HTTP client | base_url=%s | connect=%ss | read=%ss | "
+                    "write=%ss | pool=%ss | tls_verify=%s",
                     self._base_url,
-                    self.timeout_seconds,
+                    self._timeout.connect,
+                    self._timeout.read,
+                    self._timeout.write,
+                    self._timeout.pool,
                     self._verify,
                 )
             return self._client
@@ -177,7 +313,7 @@ class SynapseHttpClient:
         params: QueryParams | None = None,
         headers: Mapping[str, str] | None = None,
     ) -> httpx.Response:
-        """Send a safe relative HTTP GET request."""
+        """Send a safe relative HTTP GET request without automatic retries."""
         return await self._request("GET", path, params=params, headers=headers)
 
     async def post(
@@ -188,7 +324,7 @@ class SynapseHttpClient:
         params: QueryParams | None = None,
         headers: Mapping[str, str] | None = None,
     ) -> httpx.Response:
-        """Send a safe relative HTTP POST request with an optional JSON body."""
+        """Send a safe relative HTTP POST request without automatic retries."""
         return await self._request(
             "POST", path, params=params, json=json, headers=headers
         )
@@ -219,36 +355,65 @@ class SynapseHttpClient:
             response.raise_for_status()
         except httpx.TimeoutException as exc:
             elapsed_ms = (time.monotonic() - started) * 1000.0
+            timeout_type = _classify_timeout(exc)
             logger.warning(
-                "HTTP %s %s timed out after %.1f ms", method, log_path, elapsed_ms
+                "HTTP %s %s failed | category=%s | elapsed=%.1f ms",
+                method,
+                log_path,
+                timeout_type,
+                elapsed_ms,
             )
-            raise HttpTimeoutError(method=method, path=log_path) from exc
+            raise HttpTimeoutError(
+                method=method,
+                path=log_path,
+                timeout_type=timeout_type,
+                elapsed_ms=elapsed_ms,
+            ) from None
         except httpx.HTTPStatusError as exc:
             elapsed_ms = (time.monotonic() - started) * 1000.0
             status_code = exc.response.status_code
+            try:
+                await exc.response.aclose()
+            except Exception:
+                pass
+            category = (
+                "http_server_error"
+                if 500 <= status_code < 600
+                else "http_client_error"
+            )
             logger.warning(
-                "HTTP %s %s failed with status %d (%.1f ms)",
+                "HTTP %s %s failed | category=%s | status=%d | elapsed=%.1f ms",
                 method,
                 log_path,
+                category,
                 status_code,
                 elapsed_ms,
             )
             raise HttpStatusError(
-                method=method, path=log_path, status_code=status_code
-            ) from exc
+                method=method,
+                path=log_path,
+                status_code=status_code,
+                elapsed_ms=elapsed_ms,
+            ) from None
         except httpx.RequestError as exc:
             elapsed_ms = (time.monotonic() - started) * 1000.0
             reason = type(exc).__name__
+            category = _classify_connection_error(exc)
             logger.warning(
-                "HTTP %s %s connection error (%s) after %.1f ms",
+                "HTTP %s %s failed | category=%s | reason=%s | elapsed=%.1f ms",
                 method,
                 log_path,
+                category,
                 reason,
                 elapsed_ms,
             )
             raise HttpConnectionError(
-                method=method, path=log_path, reason=reason
-            ) from exc
+                method=method,
+                path=log_path,
+                reason=reason,
+                error_category=category,
+                elapsed_ms=elapsed_ms,
+            ) from None
 
         elapsed_ms = (time.monotonic() - started) * 1000.0
         logger.info(

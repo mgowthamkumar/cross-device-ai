@@ -6,8 +6,8 @@ Member 2 component for the **Synapse AI Cross-Device Assistant**, located at:
 backend/laptop-backend/synapse-laptop-agent/
 ```
 
-> **Current Phase:** `L2.1` — HTTP Communication Foundation (`agent/communication/http_client.py`).  
-> WebSocket communication (`websocket_client.py`), authentication, remote execution, live Windows UI automation (`pywinauto`), and Windows Service / WinSW installation are **not** implemented yet.
+> **Current Phase:** `L2.2` — Connection Timeout and Error Handling (`agent/communication/http_client.py`).  
+> WebSocket communication (`websocket_client.py`), automatic retries, authentication, remote execution, live Windows UI automation (`pywinauto`), and Windows Service / WinSW installation are **not** implemented yet.
 
 ## Folder Structure
 
@@ -58,13 +58,18 @@ synapse-laptop-agent/
 - Safe fallback to console/stderr logging with a warning if the log directory or file cannot be opened (`OSError`).
 - Graceful CLI error handling: invalid configuration writes a concise error message to `stderr` (without secrets or tracebacks) and exits with code `2`; unexpected startup errors are redacted and exit with code `1`.
 
-### Phase L2.1 — HTTP Communication Foundation (`agent/communication/http_client.py`)
+### Phases L2.1 & L2.2 — HTTP Communication, Timeouts & Error Handling (`agent/communication/http_client.py`)
 - Reusable `SynapseHttpClient` wrapping a single lazily initialized `httpx.AsyncClient` (guarded with `asyncio.Lock`) with `start()`, `close()`, and `async with` lifecycle support.
-- Reads `integration_http_url` and `request_timeout_sec` directly from `AgentConfig`; enforces `verify=True` (TLS verification cannot be disabled) and `follow_redirects=False`.
-- Provides `get()` and `post()` accepting only safe relative API paths anchored at `/` (blocks schemes, protocol-relative hosts, backslashes, control chars, and `..` segments).
-- Translates failures into structured exceptions: `HttpTimeoutError`, `HttpConnectionError`, and `HttpStatusError` (inheriting `HttpClientError`).
-- Emits safe timing/status logs with query strings stripped; raises `httpx`/`httpcore` loggers to `WARNING` so third-party logs cannot leak raw URL query parameters, and never logs headers, tokens, query parameters, request payloads, or response bodies.
-- `agent/communication/websocket_client.py` is created as a docstring-only placeholder for **Phase L2.2**.
+- Applies `AgentConfig.request_timeout_sec` consistently to `connect`, `read`, `write`, and `pool` timeouts; enforces `verify=True` (TLS verification cannot be disabled) and `follow_redirects=False`.
+- Provides `get()` and `post()` accepting only safe relative API paths anchored at `/` (blocks schemes, protocol-relative hosts, backslashes, control chars, and `..` segments). No automatic retries in L2.2.
+- Preserves the structured exception hierarchy (`HttpClientError` base) with explicit `error_category` and `elapsed_ms`:
+  - `HttpTimeoutError`: `connect_timeout`, `read_timeout`, `write_timeout`, `pool_timeout`, or `timeout`
+  - `HttpConnectionError`: `connection_refused`, `dns_failure`, `tls_error`, or `network_error`
+  - `HttpStatusError`: `http_client_error` (`4xx`, `is_client_error`) or `http_server_error` (`5xx`, `is_server_error`)
+- Suppresses raw exception chaining (`from None`) so underlying HTTPX exception strings cannot leak credentials or query parameters into tracebacks.
+- Emits safe structured logs (`method`, sanitized `path`, `category`, `status`/`reason`, `elapsed ms`); raises `httpx`/`httpcore` loggers to `WARNING` so third-party logs cannot leak raw URL query parameters.
+- Keeps the shared `AsyncClient` usable and cleanly closable after any failed request.
+- `agent/communication/websocket_client.py` remains a docstring-only placeholder for a future phase.
 
 ## Technology Preparation (Python 3.12+)
 
