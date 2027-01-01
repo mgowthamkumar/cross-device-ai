@@ -64,6 +64,8 @@ class AgentConfig:
     device_id: str = PLACEHOLDER_DEVICE_ID
     integration_http_url: str = "http://localhost:8000"
     integration_ws_url: str = "ws://localhost:8000/ws/laptop"
+    # Optional until the integration backend publishes its agreed health contract.
+    health_endpoint: str | None = None
     heartbeat_interval_sec: int = 30
     request_timeout_sec: float = 10.0
     log_level: str = "INFO"
@@ -94,6 +96,7 @@ class AgentConfig:
             "device_id": self.device_id,
             "integration_http_url": _strip_url_query(self.integration_http_url),
             "integration_ws_url": _strip_url_query(self.integration_ws_url),
+            "health_endpoint": self.health_endpoint,
             "heartbeat_interval_sec": self.heartbeat_interval_sec,
             "request_timeout_sec": self.request_timeout_sec,
             "log_level": self.log_level,
@@ -318,6 +321,23 @@ def load_config(
             errors=errors,
         )
 
+    raw_health_endpoint = (os.getenv("SYNAPSE_HEALTH_ENDPOINT") or "").strip()
+    health_endpoint: str | None = None
+    if raw_health_endpoint:
+        if (
+            not raw_health_endpoint.startswith("/")
+            or raw_health_endpoint.startswith("//")
+            or "://" in raw_health_endpoint
+            or "\\" in raw_health_endpoint
+            or any(ch in raw_health_endpoint for ch in ("\r", "\n", "\x00"))
+            or ".." in urlparse(raw_health_endpoint).path.split("/")
+        ):
+            errors.append(
+                "SYNAPSE_HEALTH_ENDPOINT must be a safe relative path starting with '/'."
+            )
+        else:
+            health_endpoint = raw_health_endpoint
+
     log_level = (os.getenv("SYNAPSE_LOG_LEVEL") or "INFO").strip().upper()
     if log_level not in VALID_LOG_LEVELS:
         allowed = ", ".join(sorted(VALID_LOG_LEVELS))
@@ -399,6 +419,7 @@ def load_config(
         device_id=device_id,
         integration_http_url=integration_http_url,
         integration_ws_url=integration_ws_url,
+        health_endpoint=health_endpoint,
         heartbeat_interval_sec=heartbeat_interval_sec,
         request_timeout_sec=request_timeout_sec,
         log_level=log_level,

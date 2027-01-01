@@ -6,8 +6,8 @@ Member 2 component for the **Synapse AI Cross-Device Assistant**, located at:
 backend/laptop-backend/synapse-laptop-agent/
 ```
 
-> **Current Phase:** `L2.2` — Connection Timeout and Error Handling (`agent/communication/http_client.py`).  
-> WebSocket communication (`websocket_client.py`), automatic retries, authentication, remote execution, live Windows UI automation (`pywinauto`), and Windows Service / WinSW installation are **not** implemented yet.
+> **Current Phase:** `L2.3` — Health-Check Endpoint Communication (`agent/communication/health_check.py`).  
+> WebSocket communication (`websocket_client.py`), background polling, automatic retries, authentication, remote execution, live Windows UI automation (`pywinauto`), and Windows Service / WinSW installation are **not** implemented yet.
 
 ## Folder Structure
 
@@ -18,9 +18,10 @@ synapse-laptop-agent/
 │   ├── main.py              # Secret-redacting rotating logging + safe bootstrap
 │   ├── config.py            # Validated development/production AgentConfig
 │   ├── communication/
-│   │   ├── __init__.py      # Exports SynapseHttpClient & structured HTTP errors
-│   │   ├── http_client.py   # Phase L2.1 reusable async HTTPX client (TLS verified)
-│   │   └── websocket_client.py  # Placeholder reserved for Phase L2.2
+│   │   ├── __init__.py      # Exports HTTP client, errors & HealthChecker
+│   │   ├── http_client.py   # Phases L2.1–L2.2 async HTTPX client (TLS verified)
+│   │   ├── health_check.py  # Phase L2.3 configurable health-check module
+│   │   └── websocket_client.py  # Placeholder reserved for future phase
 │   ├── device/              # Planned: Windows telemetry & heartbeat payloads
 │   ├── execution/           # Planned: allowlisted subprocess + pywinauto adapters
 │   ├── security/            # Planned: auth, signing & permission checks
@@ -29,7 +30,8 @@ synapse-laptop-agent/
 │   ├── __init__.py
 │   ├── test_scaffold.py     # Phase L1.1 scaffold & import smoke tests
 │   ├── test_config_logging.py  # Phase L1.3 config, secret-safety & logging tests
-│   └── test_http_client.py  # Phase L2.1 mocked async HTTP client tests
+│   ├── test_http_client.py  # Phases L2.1–L2.2 mocked async HTTP client tests
+│   └── test_health_check.py # Phase L2.3 mocked health-check validation tests
 ├── logs/                    # Runtime rotating logs (*.log ignored; .gitkeep tracked)
 ├── .env.example             # Safe configuration template
 ├── .gitignore
@@ -70,6 +72,14 @@ synapse-laptop-agent/
 - Emits safe structured logs (`method`, sanitized `path`, `category`, `status`/`reason`, `elapsed ms`); raises `httpx`/`httpcore` loggers to `WARNING` so third-party logs cannot leak raw URL query parameters.
 - Keeps the shared `AsyncClient` usable and cleanly closable after any failed request.
 - `agent/communication/websocket_client.py` remains a docstring-only placeholder for a future phase.
+
+### Phase L2.3 — Health-Check Communication (`agent/communication/health_check.py`)
+- Reusable on-demand `HealthChecker` accepting the shared `SynapseHttpClient` (never creates its own client, never closes the shared client, and performs no background polling).
+- **No assumed API contract:** Because `backend/integration-backend/` is not yet available in this repository, `SYNAPSE_HEALTH_ENDPOINT` defaults to `None` (not `/health`) and `HealthChecker` requires an explicit validated relative endpoint path.
+- Returns `HealthCheckResult` (`status`, sanitized `endpoint`, `http_status_code`, `response_time_ms`, safe `error_category`, UTC `checked_at`) using `HealthStatus`: `HEALTHY`, `UNHEALTHY`, `UNAVAILABLE`, or `INVALID_RESPONSE`.
+- Uses configurable `HealthResponseContract` (placeholder defaults for `status_field`, `healthy_values`, `unhealthy_values`, and `allowed_content_types`) or an optional custom `validator` callback. Rejects non-JSON content types, malformed JSON, missing/non-string/unknown status fields, and never treats HTTP 200 as healthy without explicit validation.
+- Maps HTTP `5xx` → `UNHEALTHY` (`http_server_error`), unexpected HTTP `4xx` → `INVALID_RESPONSE` (`http_client_error`), and timeouts/connection failures → `UNAVAILABLE`.
+- Logs only `result`, sanitized `endpoint`, `status_code`, `elapsed ms`, and `category`—never response bodies, headers, tokens, or query strings.
 
 ## Technology Preparation (Python 3.12+)
 
