@@ -6,7 +6,7 @@ Member 2 component for the **Synapse AI Cross-Device Assistant**, located at:
 backend/laptop-backend/synapse-laptop-agent/
 ```
 
-> **Current Phase:** `L2.5` — Secure Communication Preparation (`agent/security/`).  
+> **Current Phase:** `L2.6` — Complete HTTP Communication Testing and Hardening.  
 > WebSocket communication (`websocket_client.py`), Windows Credential Manager integration, login/token-refresh endpoints, background polling, remote execution, live Windows UI automation (`pywinauto`), and Windows Service / WinSW installation are **not** implemented yet.
 
 ## Folder Structure
@@ -36,7 +36,8 @@ synapse-laptop-agent/
 │   ├── test_http_client.py  # Phases L2.1–L2.2 mocked async HTTP client tests
 │   ├── test_health_check.py # Phase L2.3 mocked health-check validation tests
 │   ├── test_retry_management.py # Phase L2.4 retry, backoff, jitter & concurrency tests
-│   └── test_security_auth.py # Phase L2.5 credential & auth preparation tests
+│   ├── test_security_auth.py # Phase L2.5 credential & auth preparation tests
+│   └── test_http_integration.py # Phase L2.6 end-to-end integration & hardening tests
 ├── logs/                    # Runtime rotating logs (*.log ignored; .gitkeep tracked)
 ├── .env.example             # Safe configuration template
 ├── .gitignore
@@ -100,7 +101,11 @@ synapse-laptop-agent/
 - **`CredentialProvider` & `EnvCredentialProvider` (`credentials.py`):** Async credential interface returning `CredentialRecord` (`token` excluded from `repr()` and masked in `to_safe_dict()`). `EnvCredentialProvider` is explicitly documented as **development/testing only** (Windows Credential Manager is **not** implemented yet) and rejects placeholder secrets in production.
 - **`AuthStrategy`, `BearerTokenAuth`, `TokenRefresher`, `RequestSigner` (`auth.py`):** Modular preparation interfaces with expiration skew checks, optional refresh hooks (no invented login or refresh endpoint), and strict separation between `AuthenticationError` subclasses and HTTP/network errors.
 - **`SynapseHttpClient` integration:** Accepts optional `auth_strategy`. When enabled, blocks sensitive tokens in URLs or `params` (`ensure_no_token_in_query`), attaches per-request `Authorization` headers only when valid, never mutates default headers, clears provider state on `close()`, and keeps `verify=True`, `follow_redirects=False`, retry rules (`401`/`403` never retried), and secret-safe logging intact.
-- **Deferred:** No certificate pinning (awaits certificate-management/rotation strategy), no OS Credential Manager implementation, and no finalized backend auth protocol.
+### Phase L2.6 — HTTP Integration Testing & Hardening
+- Added `tests/test_http_integration.py` covering end-to-end workflows across `AgentConfig`, secret-redacting rotating file logging, `SynapseHttpClient`, `RetryPolicy`, `HealthChecker`, `EnvCredentialProvider`, and `BearerTokenAuth` using mocked transports and providers.
+- Hardened query-parameter token blocking (`api-key`, `access-token`, `auth-token`, `x-api-key`, `x-auth-token`, percent-encoded variants), case-insensitive auth header merging (prevents duplicate conflicting `Authorization` headers), direct `SynapseHttpClient` URL/timeout validation, and `BearerTokenAuth` provider/`expiry_skew_seconds`/refresher-return validation.
+- Explicitly verified that `302` redirects are neither followed nor retried, TLS errors and `401`/`403`/auth failures are never retried, and retry limits cannot be bypassed.
+- **Still deferred (not implemented):** production authentication protocol, login/token-refresh endpoints, Windows Credential Manager storage, certificate pinning (pending rotation strategy), WebSockets, background polling, remote execution, and Windows Service / WinSW installation.
 
 ## Technology Preparation (Python 3.12+)
 
@@ -134,14 +139,18 @@ Copy-Item .env.example .env
 # Run bootstrap entry point (logs validated config summary to console and logs/)
 python -m agent.main
 
-# Run complete test suite
-pytest -v
+# Run complete test suite with warnings visible
+.\.venv\Scripts\python.exe -m pytest -v -W default
+
+# Verify test discovery/collection count
+.\.venv\Scripts\python.exe -m pytest --collect-only -q
 ```
 
-## Scope Guardrails (Through Phase L1.3)
+## Scope Guardrails (Through Phase L2.6)
 
-- No cloud or backend network calls
-- No authentication implementation
+- No WebSocket communication (`websocket_client.py` remains a placeholder)
+- No production authentication protocol or Windows Credential Manager integration
+- No background polling or scheduled tasks
 - No remote command execution
 - No active UI automation (`pywinauto`)
 - No Windows Service / WinSW installation

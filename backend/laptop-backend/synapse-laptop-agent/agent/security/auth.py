@@ -7,6 +7,7 @@ strategy for future integration with ``SynapseHttpClient``.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
 from typing import Protocol, runtime_checkable
@@ -31,8 +32,10 @@ SENSITIVE_QUERY_PARAMS = frozenset(
         "token",
         "access_token",
         "auth_token",
+        "x_auth_token",
         "api_key",
         "apikey",
+        "x_api_key",
         "secret",
         "password",
         "authorization",
@@ -113,14 +116,16 @@ def ensure_no_token_in_query(
     """Reject sensitive credential names passed in URL query strings or ``params``."""
     query_pairs = parse_qsl(urlsplit(path).query, keep_blank_values=True)
     for key, _value in query_pairs:
-        if key.strip().lower() in SENSITIVE_QUERY_PARAMS:
+        normalized = key.strip().lower().replace("-", "_")
+        if normalized in SENSITIVE_QUERY_PARAMS:
             raise AuthenticationError(
                 "Authentication credentials must not be sent in URL query parameters.",
                 error_category="token_in_query",
             )
     if params:
         for key in params:
-            if str(key).strip().lower() in SENSITIVE_QUERY_PARAMS:
+            normalized = str(key).strip().lower().replace("-", "_")
+            if normalized in SENSITIVE_QUERY_PARAMS:
                 raise AuthenticationError(
                     "Authentication credentials must not be sent in request query parameters.",
                     error_category="token_in_query",
@@ -139,8 +144,12 @@ class BearerTokenAuth:
         clock: Callable[[], datetime] | None = None,
         required: bool = True,
     ) -> None:
-        if expiry_skew_seconds < 0:
-            raise ValueError("expiry_skew_seconds must be >= 0.")
+        if not callable(getattr(provider, "get_credential", None)) or not callable(
+            getattr(provider, "clear", None)
+        ):
+            raise ValueError("provider must implement CredentialProvider.")
+        if not math.isfinite(expiry_skew_seconds) or expiry_skew_seconds < 0:
+            raise ValueError("expiry_skew_seconds must be a finite number >= 0.")
         self._provider = provider
         self._refresher = refresher
         self._expiry_skew_seconds = expiry_skew_seconds
@@ -175,6 +184,10 @@ class BearerTokenAuth:
                 refreshed = await self._refresher.refresh(credential)
             except Exception:
                 raise TokenRefreshError() from None
+            if not isinstance(refreshed, CredentialRecord):
+                raise TokenRefreshError(
+                    "Authentication token refresher returned an invalid credential."
+                )
             if (
                 refreshed.token_type.lower() != "bearer"
                 or refreshed.is_expired(now=now, skew_seconds=self._expiry_skew_seconds)

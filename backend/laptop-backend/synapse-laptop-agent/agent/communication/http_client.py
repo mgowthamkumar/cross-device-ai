@@ -1,10 +1,11 @@
-"""Asynchronous HTTP client built on HTTPX (Phases L2.1, L2.2 & L2.4).
+"""Asynchronous HTTP client built on HTTPX (Phases L2.1, L2.2, L2.4 & L2.5).
 
 Provides a reusable, TLS-verified ``httpx.AsyncClient`` wrapper configured from
 ``AgentConfig`` with consistent connect/read/write/pool timeouts, secret-safe
 error classification, bounded safe retries with exponential backoff and jitter,
-and cancellation-safe lifecycle management. No authentication, WebSocket
-communication, background polling, or remote command execution are performed.
+optional ``AuthStrategy`` header preparation, and cancellation-safe lifecycle
+management. WebSocket communication, background polling, and remote command
+execution are not implemented.
 """
 
 from __future__ import annotations
@@ -327,8 +328,18 @@ class SynapseHttpClient:
         sleep_fn: SleepFn = asyncio.sleep,
         jitter_fn: JitterFn = random.uniform,
     ) -> None:
-        self._base_url = config.integration_http_url.rstrip("/")
+        base_url = config.integration_http_url.rstrip("/")
+        parsed_base = urlsplit(base_url)
+        if parsed_base.scheme.lower() not in {"http", "https"} or not parsed_base.hostname:
+            raise ValueError(
+                "integration_http_url must be a valid http:// or https:// URL with a hostname."
+            )
+        if parsed_base.username is not None or parsed_base.password is not None:
+            raise ValueError("integration_http_url must not embed credentials.")
         timeout_value = config.request_timeout_sec
+        if not math.isfinite(timeout_value) or timeout_value <= 0:
+            raise ValueError("request_timeout_sec must be a positive finite number.")
+        self._base_url = base_url
         self._timeout = httpx.Timeout(
             connect=timeout_value,
             read=timeout_value,
@@ -525,10 +536,14 @@ class SynapseHttpClient:
                     )
                     raise
                 if auth_headers:
-                    effective_headers = {
-                        **(effective_headers or {}),
-                        **auth_headers,
+                    auth_keys_lower = {k.lower() for k in auth_headers}
+                    merged = {
+                        k: v
+                        for k, v in (effective_headers or {}).items()
+                        if k.lower() not in auth_keys_lower
                     }
+                    merged.update(auth_headers)
+                    effective_headers = merged
             logger.debug(
                 "HTTP %s %s started | attempt=%d/%d",
                 method,
