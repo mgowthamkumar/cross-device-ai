@@ -55,7 +55,11 @@ def test_alembic_upgrade_downgrade_and_preserves_unrelated_tables(
                     insp = inspect(sync_conn)
                     tables = set(insp.get_table_names())
                     indexes = {
-                        tbl: {idx["name"] for idx in insp.get_indexes(tbl)}
+                        tbl: {
+                            name
+                            for idx in insp.get_indexes(tbl)
+                            if (name := idx["name"]) is not None
+                        }
                         for tbl in EXPECTED_TABLES
                     }
                     ctx = MigrationContext.configure(
