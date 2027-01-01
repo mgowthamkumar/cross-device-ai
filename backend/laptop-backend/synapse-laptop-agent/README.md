@@ -6,8 +6,8 @@ Member 2 component for the **Synapse AI Cross-Device Assistant**, located at:
 backend/laptop-backend/synapse-laptop-agent/
 ```
 
-> **Current Phase:** `L1.3` — Configuration and Logging Validation.  
-> Cloud communication, authentication, remote execution, live Windows UI automation (`pywinauto`), and Windows Service / WinSW installation are **not** implemented yet.
+> **Current Phase:** `L2.1` — HTTP Communication Foundation (`agent/communication/http_client.py`).  
+> WebSocket communication (`websocket_client.py`), authentication, remote execution, live Windows UI automation (`pywinauto`), and Windows Service / WinSW installation are **not** implemented yet.
 
 ## Folder Structure
 
@@ -17,7 +17,10 @@ synapse-laptop-agent/
 │   ├── __init__.py          # Package version and phase metadata (0.1.0, L1.3)
 │   ├── main.py              # Secret-redacting rotating logging + safe bootstrap
 │   ├── config.py            # Validated development/production AgentConfig
-│   ├── communication/       # Planned: HTTPX REST + WebSockets client
+│   ├── communication/
+│   │   ├── __init__.py      # Exports SynapseHttpClient & structured HTTP errors
+│   │   ├── http_client.py   # Phase L2.1 reusable async HTTPX client (TLS verified)
+│   │   └── websocket_client.py  # Placeholder reserved for Phase L2.2
 │   ├── device/              # Planned: Windows telemetry & heartbeat payloads
 │   ├── execution/           # Planned: allowlisted subprocess + pywinauto adapters
 │   ├── security/            # Planned: auth, signing & permission checks
@@ -25,7 +28,8 @@ synapse-laptop-agent/
 ├── tests/
 │   ├── __init__.py
 │   ├── test_scaffold.py     # Phase L1.1 scaffold & import smoke tests
-│   └── test_config_logging.py  # Phase L1.3 config, secret-safety & logging tests
+│   ├── test_config_logging.py  # Phase L1.3 config, secret-safety & logging tests
+│   └── test_http_client.py  # Phase L2.1 mocked async HTTP client tests
 ├── logs/                    # Runtime rotating logs (*.log ignored; .gitkeep tracked)
 ├── .env.example             # Safe configuration template
 ├── .gitignore
@@ -53,6 +57,14 @@ synapse-laptop-agent/
 - Switched file logging to `RotatingFileHandler` with configurable `maxBytes` and `backupCount` (UTF-8).
 - Safe fallback to console/stderr logging with a warning if the log directory or file cannot be opened (`OSError`).
 - Graceful CLI error handling: invalid configuration writes a concise error message to `stderr` (without secrets or tracebacks) and exits with code `2`; unexpected startup errors are redacted and exit with code `1`.
+
+### Phase L2.1 — HTTP Communication Foundation (`agent/communication/http_client.py`)
+- Reusable `SynapseHttpClient` wrapping a single lazily initialized `httpx.AsyncClient` (guarded with `asyncio.Lock`) with `start()`, `close()`, and `async with` lifecycle support.
+- Reads `integration_http_url` and `request_timeout_sec` directly from `AgentConfig`; enforces `verify=True` (TLS verification cannot be disabled) and `follow_redirects=False`.
+- Provides `get()` and `post()` accepting only safe relative API paths anchored at `/` (blocks schemes, protocol-relative hosts, backslashes, control chars, and `..` segments).
+- Translates failures into structured exceptions: `HttpTimeoutError`, `HttpConnectionError`, and `HttpStatusError` (inheriting `HttpClientError`).
+- Emits safe timing/status logs with query strings stripped; raises `httpx`/`httpcore` loggers to `WARNING` so third-party logs cannot leak raw URL query parameters, and never logs headers, tokens, query parameters, request payloads, or response bodies.
+- `agent/communication/websocket_client.py` is created as a docstring-only placeholder for **Phase L2.2**.
 
 ## Technology Preparation (Python 3.12+)
 

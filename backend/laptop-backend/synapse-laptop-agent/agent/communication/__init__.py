@@ -1,6 +1,22 @@
-"""Communication module placeholder.
+"""Communication modules for the Synapse AI Windows Laptop Agent.
 
-Planned responsibilities (future phases):
-- HTTPX REST client for registration and status updates with integration-backend
-- WebSockets persistent client for real-time event and command relay
+Phase L2.1 implements the asynchronous HTTP client foundation (`http_client`).
+WebSocket communication (`websocket_client`) is a placeholder reserved for
+Phase L2.2.
 """
+
+from agent.communication.http_client import (
+    HttpClientError,
+    HttpConnectionError,
+    HttpStatusError,
+    HttpTimeoutError,
+    SynapseHttpClient,
+)
+
+__all__ = [
+    "HttpClientError",
+    "HttpConnectionError",
+    "HttpStatusError",
+    "HttpTimeoutError",
+    "SynapseHttpClient",
+]
