@@ -7,9 +7,12 @@ import { Security } from './pages/Security';
 import { Settings } from './pages/Settings';
 import { VoiceAssistant } from './pages/VoiceAssistant';
 
+const routerBasename =
+  import.meta.env.BASE_URL === '/' ? '/' : import.meta.env.BASE_URL.replace(/\/+$/, '');
+
 export function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={routerBasename}>
       <AppProvider>
         <AppShell>
           <Routes>
