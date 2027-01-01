@@ -1,0 +1,41 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Logs (keep logs/ directory via .gitkeep)
+logs/*.log
+logs/*.log.*
+logs/*.out
+logs/*.err
+
+# Testing & tooling caches
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Windows Service / WinSW binaries and runtime files (future phase)
+*.exe
+*.wrapper.log
+
+# OS & editor files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
