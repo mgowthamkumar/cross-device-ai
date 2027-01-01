@@ -6,8 +6,8 @@ Member 2 component for the **Synapse AI Cross-Device Assistant**, located at:
 backend/laptop-backend/synapse-laptop-agent/
 ```
 
-> **Current Phase:** `L2.6` — Complete HTTP Communication Testing and Hardening.  
-> WebSocket communication (`websocket_client.py`), Windows Credential Manager integration, login/token-refresh endpoints, background polling, remote execution, live Windows UI automation (`pywinauto`), and Windows Service / WinSW installation are **not** implemented yet.
+> **Current Phase:** `L2.7` — Windows Laptop Backend Final Testing Checkpoint (L1.1–L2.7 verified).  
+> WebSocket communication (`websocket_client.py`), Windows Credential Manager integration, login/logout and token-refresh endpoints, background cloud connection/polling, application launching, typing/UI automation (`pywinauto`), remote command execution, device revocation, and Windows Service / WinSW installation are **not** implemented yet.
 
 ## Folder Structure
 
@@ -107,6 +107,47 @@ synapse-laptop-agent/
 - Explicitly verified that `302` redirects are neither followed nor retried, TLS errors and `401`/`403`/auth failures are never retried, and retry limits cannot be bypassed.
 - **Still deferred (not implemented):** production authentication protocol, login/token-refresh endpoints, Windows Credential Manager storage, certificate pinning (pending rotation strategy), WebSockets, background polling, remote execution, and Windows Service / WinSW installation.
 
+### Phase L2.7 — Final Testing Checkpoint & Audit
+- Audited project foundation (Python `3.12.13`, `.venv`, imports, bootstrap exit `0`, rotating logs, shutdown), HTTP communication (`SynapseHttpClient`, `HealthChecker`, `RetryPolicy`), authentication preparation (`CredentialProvider`, `EnvCredentialProvider`, `BearerTokenAuth`, `TokenRefresher`, `RequestSigner`), static source security scan, and Windows operational readiness.
+- Note: `agent/__init__.py` keeps `__phase__ = "L1.3"` and `websocket_client.py` retains its placeholder docstring to preserve existing L1.1–L2.2 regression tests unmodified.
+
+## Implemented vs. Pending Capabilities
+
+| Capability | Status |
+| --- | --- |
+| Project scaffold, Python 3.12+ `.venv`, imports, and bootstrap (`main.py`) | **Implemented** (L1.1–L1.3) |
+| Validated `development`/`production` config & secret-redacting rotating logs | **Implemented** (L1.3) |
+| Async reusable HTTP client (`GET`/`POST`), timeouts, structured errors, path & TLS/redirect guards | **Implemented** (L2.1–L2.2) |
+| Configurable on-demand health-check module (`HealthChecker`) | **Implemented** (L2.3) |
+| Bounded retry policy, exponential backoff, jitter, `Retry-After`, POST idempotency, cancellation, locking | **Implemented** (L2.4) |
+| Credential-provider & auth preparation (`EnvCredentialProvider` dev-only, `BearerTokenAuth`, redaction, query guards) | **Implemented (preparation only)** (L2.5–L2.6) |
+| Background execution / Windows Service (WinSW) | **Not implemented / Future phase** |
+| Login / logout & production authentication protocol | **Not implemented / Future phase** |
+| Windows Credential Manager encrypted storage | **Not implemented / Future phase** |
+| Background cloud connection, WebSockets (`websocket_client.py`), & network reconnect loop | **Not implemented / Future phase** |
+| Application launching, typing, & UI automation (`pywinauto`) | **Not implemented / Future phase** |
+| Remote command execution (allowlisted `subprocess`) | **Not implemented / Future phase** |
+| Device revocation enforcement & runtime permission policies | **Not implemented / Future phase** |
+
+## Known Limitations
+
+- `EnvCredentialProvider` reads process environment variables strictly for development/testing and is **not** equivalent to Windows Credential Manager.
+- Python `str` objects are immutable and cannot be reliably wiped from RAM after use.
+- Certificate pinning is intentionally deferred until a documented certificate-rotation strategy exists.
+- `ensure_no_token_in_query()` enforces credential-free URLs/params only when `auth_strategy` is attached to `SynapseHttpClient` (preserving unauthenticated L2.1–L2.4 query-sanitization tests).
+- Health-check endpoint (`SYNAPSE_HEALTH_ENDPOINT`) defaults to `None` until the integration backend contract is published.
+- No live Windows operational automation, service wrapper, or cloud socket loop is active yet.
+
+## Integration Dependencies for Member 3 (`integration-backend`)
+
+Before connecting the laptop agent to a live integration backend, Member 3 needs to finalize and publish:
+
+1. **Base URLs & TLS certificates:** Production `https://` and `wss://` origins and a certificate-rotation strategy (required before considering certificate pinning).
+2. **Health-check API contract:** Canonical relative endpoint path, HTTP status semantics, and exact JSON schema (`status_field`, healthy/unhealthy tokens).
+3. **Authentication & device identity protocol:** Login/pairing flow, token format, expiration/refresh endpoint contract, revocation/de-authorization error codes, and whether request signing (`RequestSigner`) is required.
+4. **WebSocket protocol contract:** Path, auth handshake, heartbeat/ping cadence, message envelope schema, reconnect/backoff expectations, and command acknowledgement format.
+5. **Security & permission policy:** Canonical allowlist of permitted actions/commands, scopes, idempotency-key semantics for retryable `POST` routes, and rate-limit/`Retry-After` behavior.
+
 ## Technology Preparation (Python 3.12+)
 
 - **HTTPX** (`httpx`) — Future REST communication with `integration-backend`.
@@ -146,7 +187,7 @@ python -m agent.main
 .\.venv\Scripts\python.exe -m pytest --collect-only -q
 ```
 
-## Scope Guardrails (Through Phase L2.6)
+## Scope Guardrails (Through Phase L2.7)
 
 - No WebSocket communication (`websocket_client.py` remains a placeholder)
 - No production authentication protocol or Windows Credential Manager integration
