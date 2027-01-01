@@ -6,8 +6,8 @@ Member 2 component for the **Synapse AI Cross-Device Assistant**, located at:
 backend/laptop-backend/synapse-laptop-agent/
 ```
 
-> **Current Phase:** `L2.4` — Retry and Connection Management (`agent/communication/http_client.py`).  
-> WebSocket communication (`websocket_client.py`), background polling, authentication, remote execution, live Windows UI automation (`pywinauto`), and Windows Service / WinSW installation are **not** implemented yet.
+> **Current Phase:** `L2.5` — Secure Communication Preparation (`agent/security/`).  
+> WebSocket communication (`websocket_client.py`), Windows Credential Manager integration, login/token-refresh endpoints, background polling, remote execution, live Windows UI automation (`pywinauto`), and Windows Service / WinSW installation are **not** implemented yet.
 
 ## Folder Structure
 
@@ -24,7 +24,10 @@ synapse-laptop-agent/
 │   │   └── websocket_client.py  # Placeholder reserved for future phase
 │   ├── device/              # Planned: Windows telemetry & heartbeat payloads
 │   ├── execution/           # Planned: allowlisted subprocess + pywinauto adapters
-│   ├── security/            # Planned: auth, signing & permission checks
+│   ├── security/
+│   │   ├── __init__.py      # Exports credential, auth, redaction & signing interfaces
+│   │   ├── credentials.py   # Phase L2.5 CredentialProvider protocol & dev env provider
+│   │   └── auth.py          # Phase L2.5 BearerTokenAuth, TokenRefresher & RequestSigner
 │   └── service/             # Planned: Windows Service / WinSW lifecycle hooks
 ├── tests/
 │   ├── __init__.py
@@ -32,7 +35,8 @@ synapse-laptop-agent/
 │   ├── test_config_logging.py  # Phase L1.3 config, secret-safety & logging tests
 │   ├── test_http_client.py  # Phases L2.1–L2.2 mocked async HTTP client tests
 │   ├── test_health_check.py # Phase L2.3 mocked health-check validation tests
-│   └── test_retry_management.py # Phase L2.4 retry, backoff, jitter & concurrency tests
+│   ├── test_retry_management.py # Phase L2.4 retry, backoff, jitter & concurrency tests
+│   └── test_security_auth.py # Phase L2.5 credential & auth preparation tests
 ├── logs/                    # Runtime rotating logs (*.log ignored; .gitkeep tracked)
 ├── .env.example             # Safe configuration template
 ├── .gitignore
@@ -91,6 +95,12 @@ synapse-laptop-agent/
   - Never retries `4xx` (including `400`, `401`, `403`, `404`, `422`) or `tls_error`.
   - Never swallows `asyncio.CancelledError`; cancellation aborts retries immediately.
 - Uses `asyncio.Lock` around both `start()` and `close()` so concurrent requests reuse a single `httpx.AsyncClient` and shutdown stays clean and idempotent.
+
+### Phase L2.5 — Secure Communication Preparation (`agent/security/`)
+- **`CredentialProvider` & `EnvCredentialProvider` (`credentials.py`):** Async credential interface returning `CredentialRecord` (`token` excluded from `repr()` and masked in `to_safe_dict()`). `EnvCredentialProvider` is explicitly documented as **development/testing only** (Windows Credential Manager is **not** implemented yet) and rejects placeholder secrets in production.
+- **`AuthStrategy`, `BearerTokenAuth`, `TokenRefresher`, `RequestSigner` (`auth.py`):** Modular preparation interfaces with expiration skew checks, optional refresh hooks (no invented login or refresh endpoint), and strict separation between `AuthenticationError` subclasses and HTTP/network errors.
+- **`SynapseHttpClient` integration:** Accepts optional `auth_strategy`. When enabled, blocks sensitive tokens in URLs or `params` (`ensure_no_token_in_query`), attaches per-request `Authorization` headers only when valid, never mutates default headers, clears provider state on `close()`, and keeps `verify=True`, `follow_redirects=False`, retry rules (`401`/`403` never retried), and secret-safe logging intact.
+- **Deferred:** No certificate pinning (awaits certificate-management/rotation strategy), no OS Credential Manager implementation, and no finalized backend auth protocol.
 
 ## Technology Preparation (Python 3.12+)
 

@@ -28,6 +28,11 @@ import httpx
 
 from agent import __version__
 from agent.config import AgentConfig
+from agent.security.auth import (
+    AuthStrategy,
+    AuthenticationError,
+    ensure_no_token_in_query,
+)
 
 logger = logging.getLogger("synapse.laptop_agent.http")
 # Prevent third-party HTTPX/httpcore loggers from emitting raw URLs with query
@@ -318,6 +323,7 @@ class SynapseHttpClient:
         default_headers: Mapping[str, str] | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
         retry_policy: RetryPolicy | None = None,
+        auth_strategy: AuthStrategy | None = None,
         sleep_fn: SleepFn = asyncio.sleep,
         jitter_fn: JitterFn = random.uniform,
     ) -> None:
@@ -332,6 +338,7 @@ class SynapseHttpClient:
         self._retry_policy = (
             retry_policy if retry_policy is not None else RetryPolicy.from_config(config)
         )
+        self._auth_strategy = auth_strategy
         self._sleep_fn = sleep_fn
         self._jitter_fn = jitter_fn
         self._default_headers: dict[str, str] = {
@@ -408,13 +415,15 @@ class SynapseHttpClient:
     async def close(self) -> None:
         """Gracefully and idempotently close the underlying ``httpx.AsyncClient``."""
         async with self._get_lock():
-            if self._client is None:
-                return
             client = self._client
             self._client = None
-            if not client.is_closed:
-                await client.aclose()
-                logger.debug("Closed HTTP client | base_url=%s", self._base_url)
+            try:
+                if client is not None and not client.is_closed:
+                    await client.aclose()
+                    logger.debug("Closed HTTP client | base_url=%s", self._base_url)
+            finally:
+                if self._auth_strategy is not None:
+                    await self._auth_strategy.clear()
 
     async def __aenter__(self) -> SynapseHttpClient:
         await self.start()
@@ -482,6 +491,17 @@ class SynapseHttpClient:
     ) -> httpx.Response:
         validated_path = _validate_relative_path(path)
         log_path = _sanitize_log_path(validated_path)
+        if self._auth_strategy is not None:
+            try:
+                ensure_no_token_in_query(validated_path, params)
+            except AuthenticationError as exc:
+                logger.warning(
+                    "HTTP %s %s blocked | category=%s | outcome=auth_error",
+                    method,
+                    log_path,
+                    exc.error_category,
+                )
+                raise
         client = await self.start()
         can_retry_method = self._method_allows_retry(method, idempotent=idempotent)
         max_retries = self._retry_policy.max_retries if can_retry_method else 0
@@ -489,6 +509,26 @@ class SynapseHttpClient:
         for retry_index in range(max_retries + 1):
             started = time.monotonic()
             retry_after_sec: float | None = None
+            effective_headers: dict[str, str] | None = (
+                dict(headers) if headers is not None else None
+            )
+            if self._auth_strategy is not None:
+                try:
+                    auth_headers = await self._auth_strategy.build_headers()
+                except AuthenticationError as exc:
+                    logger.warning(
+                        "HTTP %s %s blocked | category=%s | outcome=auth_error | retries=%d",
+                        method,
+                        log_path,
+                        exc.error_category,
+                        retry_index,
+                    )
+                    raise
+                if auth_headers:
+                    effective_headers = {
+                        **(effective_headers or {}),
+                        **auth_headers,
+                    }
             logger.debug(
                 "HTTP %s %s started | attempt=%d/%d",
                 method,
@@ -502,7 +542,7 @@ class SynapseHttpClient:
                     validated_path,
                     params=params,
                     json=json,
-                    headers=headers,
+                    headers=effective_headers,
                 )
                 response.raise_for_status()
             except asyncio.CancelledError:
