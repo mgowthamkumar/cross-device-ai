@@ -357,10 +357,38 @@ dialog::backdrop {
 @keyframes synapse-wave {
   0%,
   100% {
-    transform: scaleY(0.28);
+    transform: scaleY(0.24);
   }
   50% {
     transform: scaleY(1);
+  }
+}
+
+@keyframes synapse-wave-processing {
+  0%,
+  100% {
+    transform: scaleY(0.22);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(0.72);
+    opacity: 1;
+  }
+}
+
+@keyframes synapse-wave-speaking {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  30% {
+    transform: scaleY(0.95);
+  }
+  65% {
+    transform: scaleY(0.5);
+  }
+  85% {
+    transform: scaleY(0.85);
   }
 }
 
@@ -387,7 +415,8 @@ dialog::backdrop {
 
 .wave-bar {
   transform-origin: center;
-  transform: scaleY(0.32);
+  transform: scaleY(0.22);
+  transition: transform 0.25s ease, background-color 0.25s ease, opacity 0.25s ease;
 }
 
 .typing-dot {
@@ -407,8 +436,20 @@ dialog::backdrop {
     animation: synapse-orbit 6s linear infinite;
   }
 
+  :root:not([data-effects="reduced"]) .orb-spinner-fast {
+    animation: synapse-orbit 2.4s linear infinite;
+  }
+
   :root:not([data-effects="reduced"]) .wave-bar-active {
-    animation: synapse-wave 0.95s ease-in-out infinite;
+    animation: synapse-wave 0.85s ease-in-out infinite;
+  }
+
+  :root:not([data-effects="reduced"]) .wave-bar-processing {
+    animation: synapse-wave-processing 1.25s ease-in-out infinite;
+  }
+
+  :root:not([data-effects="reduced"]) .wave-bar-speaking {
+    animation: synapse-wave-speaking 0.9s ease-in-out infinite;
   }
 
   :root:not([data-effects="reduced"]) .typing-dot-active {

@@ -3,6 +3,7 @@ import {
   Monitor,
   Power,
   Radio,
+  ShieldAlert,
   ShieldCheck,
   Smartphone,
   Tablet,
@@ -23,6 +24,13 @@ const capabilityLabels: Record<DeviceCapability, string> = {
   lock: 'Lock',
 };
 
+const formFactorLabels: Record<Device['formFactor'], string> = {
+  desktop: 'Desktop',
+  laptop: 'Laptop',
+  phone: 'Phone',
+  tablet: 'Tablet',
+};
+
 function getDeviceIcon(formFactor: Device['formFactor']) {
   switch (formFactor) {
     case 'desktop':
@@ -38,7 +46,7 @@ function getDeviceIcon(formFactor: Device['formFactor']) {
 
 function getLatencyQuality(ms: number | null): { label: string; color: string } {
   if (ms === null) return { label: 'Unreachable', color: 'text-[var(--text-muted)]' };
-  if (ms <= 20) return { label: 'Fast', color: 'text-emerald-300' };
+  if (ms <= 20) return { label: 'Excellent', color: 'text-emerald-300' };
   if (ms <= 35) return { label: 'Good', color: 'text-blue-300' };
   return { label: 'Fair', color: 'text-amber-300' };
 }
@@ -47,7 +55,9 @@ interface DeviceCardProps {
   device: Device;
   onPing: (id: string) => void;
   onInspect?: (device: Device) => void;
+  onSelect?: (device: Device) => void;
   onToggleStatus?: (id: string) => void;
+  selected?: boolean;
   compact?: boolean;
 }
 
@@ -55,22 +65,38 @@ export function DeviceCard({
   device,
   onPing,
   onInspect,
+  onSelect,
   onToggleStatus,
+  selected = false,
   compact = false,
 }: DeviceCardProps) {
   const Icon = getDeviceIcon(device.formFactor);
   const isWindows = device.platform === 'windows';
   const quality = getLatencyQuality(device.latencyMs);
+  const isAuthorised = device.authorizationStatus === 'authorised';
+  const isRevoked = device.verificationStatus === 'revoked';
+
+  const handleCardSelect = () => {
+    if (onSelect) {
+      onSelect(device);
+    } else if (onInspect) {
+      onInspect(device);
+    }
+  };
 
   return (
     <Card
       interactive
       padding={compact ? 'sm' : 'md'}
-      className="card-lift flex h-full flex-col justify-between gap-4"
+      className={`card-lift flex h-full flex-col justify-between gap-4 transition-all ${
+        selected
+          ? 'border-emerald-300/60 bg-[#0a1d18]/92 shadow-md shadow-emerald-950/50 ring-1 ring-emerald-300/25'
+          : ''
+      }`}
     >
       <div>
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex min-w-0 items-center gap-3">
             <div
               className={`relative flex size-10 shrink-0 items-center justify-center rounded-xl border ${
                 isWindows
@@ -91,7 +117,18 @@ export function DeviceCard({
               />
             </div>
             <div className="min-w-0">
-              <h3 className="truncate text-sm font-semibold text-slate-50">{device.name}</h3>
+              {onSelect ? (
+                <button
+                  type="button"
+                  onClick={handleCardSelect}
+                  aria-pressed={selected}
+                  className="block max-w-full truncate text-left text-sm font-semibold text-slate-50 transition-colors hover:text-emerald-200 focus-visible:outline-none"
+                >
+                  {device.name}
+                </button>
+              ) : (
+                <h3 className="truncate text-sm font-semibold text-slate-50">{device.name}</h3>
+              )}
               <p className="truncate text-xs text-[var(--text-muted)]">{device.osVersion}</p>
             </div>
           </div>
@@ -101,14 +138,20 @@ export function DeviceCard({
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Badge variant={isWindows ? 'blue' : 'purple'}>
-            {isWindows ? 'Windows' : 'Android'}
+            {isWindows ? 'Windows' : 'Android'} · {formFactorLabels[device.formFactor]}
           </Badge>
-          {device.trusted && (
+          {isAuthorised ? (
             <Badge variant="neutral">
               <ShieldCheck className="size-3 text-emerald-300" aria-hidden="true" />
-              <span>Trusted</span>
+              <span>{device.verificationStatus === 'verified' ? 'Authorised' : 'Pending'}</span>
+            </Badge>
+          ) : (
+            <Badge variant={isRevoked ? 'danger' : 'warning'}>
+              <ShieldAlert className="size-3" aria-hidden="true" />
+              <span>{isRevoked ? 'Revoked' : 'Unauthorised'}</span>
             </Badge>
           )}
+          {selected && <Badge variant="success">Selected</Badge>}
         </div>
 
         <dl className="mt-4 grid grid-cols-3 gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[#040c0b]/80 p-2.5 text-xs">
@@ -132,7 +175,7 @@ export function DeviceCard({
             </dd>
           </div>
           <div>
-            <dt className="text-[var(--text-muted)]">Seen</dt>
+            <dt className="text-[var(--text-muted)]">Last Seen</dt>
             <dd className="mt-0.5 truncate text-slate-100" title={device.lastSeen}>
               {device.lastSeen}
             </dd>
@@ -153,7 +196,7 @@ export function DeviceCard({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
+      <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-2">
         <Button
           variant="secondary"
           size="sm"
@@ -169,22 +212,28 @@ export function DeviceCard({
           <Button
             variant="ghost"
             size="sm"
+            disabled={device.status === 'offline' && isRevoked}
+            title={
+              device.status === 'offline' && isRevoked
+                ? 'Restore device access before reconnecting'
+                : undefined
+            }
             onClick={() => onToggleStatus(device.id)}
-            aria-label={`${device.status === 'offline' ? 'Connect' : 'Disconnect'} ${device.name}`}
+            aria-label={`${device.status === 'offline' ? 'Reconnect' : 'Disconnect'} ${device.name}`}
           >
             <Power className="size-3.5" aria-hidden="true" />
-            <span>{device.status === 'offline' ? 'Connect' : 'Disconnect'}</span>
+            <span>{device.status === 'offline' ? 'Reconnect' : 'Disconnect'}</span>
           </Button>
         )}
 
-        {onInspect && (
+        {(onSelect || onInspect) && (
           <Button
-            variant="ghost"
+            variant={selected ? 'primary' : 'ghost'}
             size="sm"
-            onClick={() => onInspect(device)}
-            aria-label={`Inspect ${device.name}`}
+            onClick={handleCardSelect}
+            aria-label={`${selected ? 'Viewing' : 'Manage'} ${device.name}`}
           >
-            Details
+            {selected ? 'Managing' : 'Details'}
           </Button>
         )}
       </div>

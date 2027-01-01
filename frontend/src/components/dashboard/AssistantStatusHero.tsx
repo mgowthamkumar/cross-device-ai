@@ -15,7 +15,9 @@ const modes: readonly { id: AssistantMode; label: string }[] = [
 ];
 
 export function AssistantStatusHero() {
-  const { devices, assistantMode, setAssistantMode, preferences } = useApp();
+  const { devices, securityEvents, assistantMode, setAssistantMode, preferences } = useApp();
+
+  const openAlerts = securityEvents.filter((e) => !e.acknowledged && e.severity !== 'info').length;
 
   const onlineDevices = devices.filter((d) => d.status === 'online');
   const standbyDevices = devices.filter((d) => d.status === 'standby');
@@ -172,11 +174,11 @@ export function AssistantStatusHero() {
         />
         <StatTile
           variant="inset"
-          label="Session Posture"
-          value="Trusted"
-          suffix="Mock"
+          label="Security Posture"
+          value={openAlerts > 0 ? 'Review' : 'Protected'}
+          suffix={openAlerts > 0 ? `${openAlerts} alert(s)` : 'Mock'}
           icon={ShieldCheck}
-          iconClassName="text-purple-300"
+          iconClassName={openAlerts > 0 ? 'text-amber-300' : 'text-purple-300'}
         />
       </dl>
     </Card>

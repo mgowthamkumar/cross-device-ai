@@ -5,6 +5,7 @@ export { Card } from './common/Card';
 export { ConfirmDialog } from './common/ConfirmDialog';
 export { InfoBanner } from './common/InfoBanner';
 export { ModalDialog } from './common/ModalDialog';
+export { NotificationCenter } from './common/NotificationCenter';
 export { PageHeader } from './common/PageHeader';
 export { SegmentedControl } from './common/SegmentedControl';
 export { StatTile } from './common/StatTile';

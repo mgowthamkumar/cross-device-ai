@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import type { ToastItem } from '../../types';
 
 interface ToastRegionProps {
@@ -9,9 +9,10 @@ interface ToastRegionProps {
 }
 
 const iconMap = {
-  info: { Icon: Info, className: 'text-blue-300' },
-  success: { Icon: CheckCircle2, className: 'text-emerald-300' },
-  warning: { Icon: AlertCircle, className: 'text-amber-300' },
+  info: { Icon: Info, className: 'text-blue-300', border: 'border-[var(--border-default)]' },
+  success: { Icon: CheckCircle2, className: 'text-emerald-300', border: 'border-emerald-400/35' },
+  warning: { Icon: AlertCircle, className: 'text-amber-300', border: 'border-amber-400/35' },
+  error: { Icon: XCircle, className: 'text-rose-300', border: 'border-rose-400/40' },
 };
 
 export function ToastRegion({ toasts, onDismiss, onPause, onResume }: ToastRegionProps) {
@@ -30,7 +31,7 @@ export function ToastRegion({ toasts, onDismiss, onPause, onResume }: ToastRegio
           className="fixed right-4 bottom-4 z-50 flex w-[min(23rem,calc(100dvw-2rem))] flex-col gap-2.5"
         >
           {toasts.map((toast) => {
-            const { Icon, className } = iconMap[toast.variant];
+            const { Icon, className, border } = iconMap[toast.variant];
             return (
               <div
                 key={toast.id}
@@ -38,7 +39,7 @@ export function ToastRegion({ toasts, onDismiss, onPause, onResume }: ToastRegio
                 onMouseLeave={() => onResume(toast.id)}
                 onFocus={() => onPause(toast.id)}
                 onBlur={() => onResume(toast.id)}
-                className="toast-item flex items-start gap-3 rounded-xl p-3.5"
+                className={`toast-item flex items-start gap-3 rounded-xl p-3.5 ${border}`}
               >
                 <Icon className={`mt-0.5 size-4.5 shrink-0 ${className}`} aria-hidden="true" />
                 <div className="min-w-0 flex-1">
