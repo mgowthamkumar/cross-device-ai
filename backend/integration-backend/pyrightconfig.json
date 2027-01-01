@@ -1,0 +1,8 @@
+{
+  "venvPath": ".",
+  "venv": ".venv",
+  "include": ["app", "migrations", "tests"],
+  "extraPaths": ["."],
+  "pythonVersion": "3.12",
+  "pythonPlatform": "Windows"
+}
